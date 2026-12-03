@@ -1,9 +1,18 @@
 """Application configuration loaded from environment variables with safe defaults."""
 
+import os
 from functools import lru_cache
 from typing import List
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+def _default_database_url() -> str:
+    """Use /tmp SQLite on Vercel serverless where the project root is read-only."""
+    if os.environ.get("VERCEL"):
+        return "sqlite:////tmp/check_digit_lab.db"
+    return "sqlite:///./check_digit_lab.db"
 
 
 class Settings(BaseSettings):
@@ -30,7 +39,7 @@ class Settings(BaseSettings):
     max_batch_trials: int = 50000
 
     # Persistence
-    database_url: str = "sqlite:///./check_digit_lab.db"
+    database_url: str = Field(default_factory=_default_database_url)
 
     model_config = SettingsConfigDict(
         env_prefix="CDL_",
