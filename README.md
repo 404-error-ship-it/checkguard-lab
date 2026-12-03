@@ -2,6 +2,9 @@
 
 An interactive laboratory and reproducible benchmarking platform for studying how check-digit algorithms (**Luhn Mod-10**, **EAN-13**, plus extensible registry support) detect or miss human transcription errors.
 
+**Live App:** [https://checkguard-lab.vercel.app](https://checkguard-lab.vercel.app)  
+**API Docs (Swagger):** [https://checkguard-lab.vercel.app/docs](https://checkguard-lab.vercel.app/docs)
+
 ## Architecture Overview
 
 ### Backend (`backend/app/`)
