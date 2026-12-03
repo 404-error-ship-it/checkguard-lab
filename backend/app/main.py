@@ -1,6 +1,7 @@
 """FastAPI application entry point for Check-Digit Error Detection Lab."""
 
 import logging
+import os
 from contextlib import asynccontextmanager
 from typing import Dict
 
@@ -23,6 +24,8 @@ async def lifespan(_app: FastAPI):
     """Initialize logging and database tables on startup."""
     settings = get_settings()
     configure_logging(settings.log_level)
+    if os.environ.get("VERCEL"):
+        init_db()
     init_db()
     logger.info("Starting %s v%s", settings.app_name, settings.app_version)
     yield
@@ -33,6 +36,8 @@ def create_app() -> FastAPI:
     """Create and configure the FastAPI application instance."""
     settings = get_settings()
     configure_logging(settings.log_level)
+    if os.environ.get("VERCEL"):
+        init_db()
 
     application = FastAPI(
         title=settings.app_name,

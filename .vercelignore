@@ -1,0 +1,14 @@
+.venv/
+backend/.venv/
+backend/.vercel/
+**/.vercel/
+**/__pycache__/
+**/*.py[cod]
+**/.pytest_cache/
+backend/tests/
+*.db
+*.sqlite*
+frontend/node_modules/
+frontend/dist/
+.git/
+.vercel/

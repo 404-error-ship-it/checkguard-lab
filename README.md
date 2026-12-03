@@ -60,7 +60,7 @@ docker compose up --build -d
 - Stop containers: `docker compose down`
 
 ### 5. Deploying on Vercel
-This repository includes [vercel.json](vercel.json), [api/index.py](api/index.py), and root [requirements.txt](requirements.txt) for deploying the Vite React frontend (`frontend/dist`) alongside the FastAPI serverless backend (`/api/v1/*`). When `VERCEL=1` is set, SQLite automatically uses `/tmp/check_digit_lab.db` (ephemeral per serverless instance); set `CDL_DATABASE_URL` if you connect an external database.
+This repository includes [vercel.json](vercel.json) configured with **Vercel Services** to deploy the Vite React frontend (`frontend/`) alongside the FastAPI Python backend (`backend/`, entrypoint `app/main.py`). When `VERCEL=1` is set, SQLite automatically uses `/tmp/check_digit_lab.db` (ephemeral per serverless instance); set `CDL_DATABASE_URL` if you connect an external database.
 
 ### 6. End-to-End Demo Script
 ```bash
