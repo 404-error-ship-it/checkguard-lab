@@ -22,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DigitRibbon } from "@/components/DigitRibbon";
 import { HowItWorksFlow } from "@/components/HowItWorksFlow";
+import DecryptedText from "@/components/DecryptedText";
 import type { ScannedBarcodePayload } from "@/components/BarcodeScanner";
 
 const BarcodeScanner = lazy(() =>
@@ -424,9 +425,20 @@ export const VerifyProcessView: React.FC<VerifyProcessViewProps> = ({
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-sm font-semibold text-[#F1F5F9]">
-                  {validateRes.is_valid
-                    ? "Valid Checksum"
-                    : validateRes.error_message || "Verification Failed"}
+                  <DecryptedText
+                    key={`${validateRes.algorithm}-${validateRes.is_valid}-${validateRes.length}-${validateRes.remainder ?? "x"}`}
+                    text={
+                      validateRes.is_valid
+                        ? "Valid Checksum"
+                        : validateRes.error_message || "Verification Failed"
+                    }
+                    animateOn="view"
+                    effect="scramble"
+                    sequential={true}
+                    speed={28}
+                    scrambleColor={validateRes.is_valid ? "#34D399" : "#F87171"}
+                    characters="0123456789ABCDEF"
+                  />
                 </span>
                 <Badge variant={validateRes.is_valid ? "success" : "destructive"}>
                   {validateRes.is_valid ? "MOD 10 == 0" : `CAUGHT BY ${validateRes.detected_by}`}

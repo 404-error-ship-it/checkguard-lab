@@ -14,6 +14,7 @@ import { VerifyProcessView } from "@/components/VerifyProcessView";
 import { ErrorLabView } from "@/components/ErrorLabView";
 import { BenchmarkAdvisorView } from "@/components/BenchmarkAdvisorView";
 import FluxLines from "@/components/FluxLines";
+import DecryptedText from "@/components/DecryptedText";
 import { cn } from "@/lib/utils";
 
 type WorkspaceTab = "verify" | "error_lab" | "benchmark";
@@ -114,8 +115,19 @@ export function App() {
             <div className="flex min-w-0 items-center gap-3">
               <BarcodeMark />
               <div className="min-w-0">
-                <h1 className="truncate text-[16px] font-bold tracking-[-0.02em] text-[#F8FAFC] sm:text-[18px]">
-                  CheckGuard — Check-Digit Workbench
+                <h1 className="text-[16px] font-bold tracking-[-0.02em] text-[#F8FAFC] sm:text-[18px]">
+                  <DecryptedText
+                    text="CheckGuard — Check-Digit Workbench"
+                    animateOn="inViewHover"
+                    effect="scramble"
+                    sequential={true}
+                    revealDirection="start"
+                    speed={36}
+                    maxIterations={8}
+                    hoverRadius={80}
+                    scrambleColor="#60A5FA"
+                    characters="0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+                  />
                 </h1>
                 <p className="text-xs text-[#94A3B8]">
                   Check-digit verification, barcode scanning, error simulation &amp; benchmarking
