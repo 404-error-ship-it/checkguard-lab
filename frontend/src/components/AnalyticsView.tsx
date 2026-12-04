@@ -11,6 +11,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CHART_COLORS, formatErrorTypeLabel, formatPct } from "@/lib/chart";
+import { cn } from "@/lib/utils";
 
 interface AnalyticsViewProps {
   algorithms: AlgorithmInfo[];
@@ -74,34 +75,34 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
           return match ? Number((match.detection_rate * 100).toFixed(2)) : 0;
         }),
         backgroundColor: palette[idx % palette.length],
-        borderRadius: 3,
+        borderRadius: 4,
       })),
     };
   }, [analytics, errorLabelMap]);
 
   return (
-    <div className="space-y-6">
-      <section className="rounded-lg border border-[#DCDAD1] bg-white">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#ECEAE3] px-5 py-4">
+    <div className="space-y-5">
+      <section className="rounded-xl border border-[#222B3B] bg-[#111622] p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1D2534] pb-4">
           <div>
-            <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-[#14171A]">
+            <h2 className="text-[16px] font-semibold text-[#F1F5F9]">
               Cross-Run Aggregate Analytics
             </h2>
-            <p className="mt-0.5 text-xs text-[#525860]">
-              Aggregated detection metrics across {analytics?.total_experiments ?? 0} stored
-              experiments.
+            <p className="mt-0.5 text-xs text-[#94A3B8]">
+              Aggregated across {analytics?.total_experiments ?? 0} stored experiments.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex rounded-md border border-[#DCDAD1] bg-[#EEEDE7] p-0.5">
+            <div className="flex rounded-lg border border-[#222B3B] bg-[#090C11] p-0.5">
               <button
                 type="button"
                 onClick={() => setAlgoFilter("")}
-                className={`rounded-[5px] px-2.5 py-1 text-xs font-medium ${
+                className={cn(
+                  "rounded-md px-2.5 py-1 text-xs font-medium",
                   algoFilter === ""
-                    ? "bg-white text-[#14171A] shadow-sm"
-                    : "text-[#525860] hover:text-[#14171A]"
-                }`}
+                    ? "bg-[#1C2538] text-[#F1F5F9]"
+                    : "text-[#94A3B8] hover:text-[#F1F5F9]"
+                )}
               >
                 All
               </button>
@@ -110,11 +111,12 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
                   key={a.key}
                   type="button"
                   onClick={() => setAlgoFilter(a.key)}
-                  className={`rounded-[5px] px-2.5 py-1 text-xs font-medium ${
+                  className={cn(
+                    "rounded-md px-2.5 py-1 text-xs font-medium",
                     algoFilter === a.key
-                      ? "bg-white text-[#14171A] shadow-sm"
-                      : "text-[#525860] hover:text-[#14171A]"
-                  }`}
+                      ? "bg-[#1C2538] text-[#F1F5F9]"
+                      : "text-[#94A3B8] hover:text-[#F1F5F9]"
+                  )}
                 >
                   {a.key.toUpperCase()}
                 </button>
@@ -127,214 +129,204 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
           </div>
         </div>
 
-        <div className="space-y-5 p-5">
-          {error && (
-            <div
-              role="alert"
-              className="rounded-md border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-xs text-[#B91C1C]"
-            >
-              {error}
-            </div>
-          )}
+        {error && (
+          <div
+            role="alert"
+            className="rounded-lg border border-[#7F1D1D] bg-[#7F1D1D]/25 px-3 py-2 text-xs text-[#FCA5A5]"
+          >
+            {error}
+          </div>
+        )}
 
-          {comparisonChart ? (
-            <>
-              <div className="h-72 w-full rounded-lg border border-[#DCDAD1] bg-white p-3">
-                <Bar
-                  data={comparisonChart}
-                  options={{
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    scales: {
-                      y: {
-                        min: 0,
-                        max: 100,
-                        ticks: { callback: (v) => `${v}%` },
-                      },
+        {comparisonChart ? (
+          <>
+            <div className="h-64 w-full rounded-xl border border-[#1F2736] bg-[#090C11] p-3">
+              <Bar
+                data={comparisonChart}
+                options={{
+                  responsive: true,
+                  maintainAspectRatio: false,
+                  scales: {
+                    y: {
+                      min: 0,
+                      max: 100,
+                      ticks: { callback: (v) => `${v}%` },
                     },
-                  }}
-                />
-              </div>
-
-              <div className="overflow-x-auto rounded-lg border border-[#DCDAD1]">
-                <table className="w-full text-left text-xs">
-                  <thead className="border-b border-[#DCDAD1] bg-[#F6F5F1] text-[11px] font-semibold text-[#525860]">
-                    <tr>
-                      <th className="px-3 py-2.5">Algorithm</th>
-                      <th className="px-3 py-2.5">Error Type</th>
-                      <th className="px-3 py-2.5 text-right">Runs</th>
-                      <th className="px-3 py-2.5 text-right">Effective Trials</th>
-                      <th className="px-3 py-2.5 text-right">Check-Digit %</th>
-                      <th className="px-3 py-2.5 text-right">Length-Check %</th>
-                      <th className="px-3 py-2.5 text-right">Total Rate</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#ECEAE3] font-mono tabular-nums">
-                    {analytics?.by_algorithm_and_error_type.map((b) => (
-                      <tr
-                        key={`${b.algorithm}-${b.error_type}`}
-                        className="hover:bg-[#F6F5F1]/60"
-                      >
-                        <td className="px-3 py-2 font-semibold uppercase text-[#14171A]">
-                          {b.algorithm}
-                        </td>
-                        <td className="px-3 py-2 font-sans text-[#3D4249]">
-                          {formatErrorTypeLabel(b.error_type, errorLabelMap)}
-                        </td>
-                        <td className="px-3 py-2 text-right text-[#525860]">
-                          {b.experiments_count}
-                        </td>
-                        <td className="px-3 py-2 text-right text-[#3D4249]">
-                          {b.effective_trials.toLocaleString()}
-                        </td>
-                        <td className="px-3 py-2 text-right text-[#0F766E]">
-                          {formatPct(b.check_digit_detection_rate)}
-                        </td>
-                        <td className="px-3 py-2 text-right text-[#B45309]">
-                          {formatPct(b.length_check_detection_rate)}
-                        </td>
-                        <td className="px-3 py-2 text-right font-semibold text-[#14171A]">
-                          {formatPct(b.detection_rate)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </>
-          ) : (
-            <div className="rounded-lg border border-dashed border-[#C8C5BA] bg-[#F6F5F1] p-8 text-center text-xs text-[#525860]">
-              No persisted experiments yet. Run a Confidence Analysis, Bulk Benchmark, or Exhaustive
-              Scan to populate history.
+                  },
+                }}
+              />
             </div>
-          )}
-        </div>
+
+            <div className="overflow-x-auto rounded-xl border border-[#1F2736] bg-[#090C11]">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-[#1F2736] bg-[#111622] text-[11px] font-semibold text-[#94A3B8]">
+                  <tr>
+                    <th className="px-3 py-2.5">Algorithm</th>
+                    <th className="px-3 py-2.5">Error Type</th>
+                    <th className="px-3 py-2.5 text-right">Runs</th>
+                    <th className="px-3 py-2.5 text-right">Trials</th>
+                    <th className="px-3 py-2.5 text-right">Check-Digit %</th>
+                    <th className="px-3 py-2.5 text-right">Length-Check %</th>
+                    <th className="px-3 py-2.5 text-right">Total Rate</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#181E2B] font-mono tabular-nums">
+                  {analytics?.by_algorithm_and_error_type.map((b) => (
+                    <tr
+                      key={`${b.algorithm}-${b.error_type}`}
+                      className="hover:bg-[#131926]"
+                    >
+                      <td className="px-3 py-2 font-semibold uppercase text-[#F1F5F9]">
+                        {b.algorithm}
+                      </td>
+                      <td className="px-3 py-2 font-sans text-[#CBD5E1]">
+                        {formatErrorTypeLabel(b.error_type, errorLabelMap)}
+                      </td>
+                      <td className="px-3 py-2 text-right text-[#94A3B8]">
+                        {b.experiments_count}
+                      </td>
+                      <td className="px-3 py-2 text-right text-[#CBD5E1]">
+                        {b.effective_trials.toLocaleString()}
+                      </td>
+                      <td className="px-3 py-2 text-right text-[#34D399]">
+                        {formatPct(b.check_digit_detection_rate)}
+                      </td>
+                      <td className="px-3 py-2 text-right text-[#FBBF24]">
+                        {formatPct(b.length_check_detection_rate)}
+                      </td>
+                      <td className="px-3 py-2 text-right font-semibold text-[#F1F5F9]">
+                        {formatPct(b.detection_rate)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        ) : (
+          <div className="rounded-xl border border-dashed border-[#2A3548] bg-[#0D111A] p-8 text-center text-xs text-[#8B98AC]">
+            No persisted experiments yet. Run a Confidence Benchmark or Exhaustive Scan to populate history.
+          </div>
+        )}
       </section>
 
-      {/* Persisted Experiment Ledger */}
-      <section className="rounded-lg border border-[#DCDAD1] bg-white">
-        <div className="border-b border-[#ECEAE3] px-5 py-4">
-          <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-[#14171A]">
-            Persisted Experiment Ledger
-          </h2>
-          <p className="mt-0.5 text-xs text-[#525860]">
-            Reproducible metadata and downloadable JSON/CSV audit reports (zero raw numbers stored).
+      <section className="rounded-xl border border-[#222B3B] bg-[#111622] p-5 space-y-3">
+        <div>
+          <h3 className="text-[15px] font-semibold text-[#F1F5F9]">Persisted Experiment Ledger</h3>
+          <p className="mt-0.5 text-xs text-[#94A3B8]">
+            Reproducible metadata and JSON/CSV reports (zero raw identifiers stored).
           </p>
         </div>
 
-        <div className="p-5">
-          {experiments.length === 0 ? (
-            <p className="text-xs text-[#525860]">No experiments recorded yet.</p>
-          ) : (
-            <div className="divide-y divide-[#ECEAE3] rounded-lg border border-[#DCDAD1]">
-              {experiments.map((exp) => {
-                const isExpanded = expandedId === exp.id;
-                const overallRate = exp.summary?.detection_rate ?? 0;
-                return (
-                  <div key={exp.id} className="bg-white">
-                    <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-                      <button
-                        type="button"
-                        onClick={() => setExpandedId(isExpanded ? null : exp.id)}
-                        className="flex flex-1 items-center gap-3 text-left"
-                      >
-                        {isExpanded ? (
-                          <ChevronDown className="h-4 w-4 text-[#757B84]" />
-                        ) : (
-                          <ChevronRight className="h-4 w-4 text-[#757B84]" />
-                        )}
-                        <Badge variant="outline" className="font-mono uppercase">
-                          {exp.algorithm}
-                        </Badge>
-                        <Badge variant={exp.experiment_type === "bulk" ? "default" : "warning"}>
-                          {exp.experiment_type}
-                        </Badge>
-                        <span className="font-mono text-xs tabular-nums text-[#525860]">
-                          len {exp.number_length} ·{" "}
-                          {exp.experiment_type === "bulk"
-                            ? `${exp.sample_count} samples (seed ${exp.seed ?? "—"})`
-                            : "exhaustive"}
-                        </span>
-                        <span className="font-mono text-xs font-semibold tabular-nums text-[#14171A]">
-                          {formatPct(overallRate)} caught
-                        </span>
-                      </button>
+        {experiments.length === 0 ? (
+          <p className="text-xs text-[#8B98AC]">No experiments recorded yet.</p>
+        ) : (
+          <div className="divide-y divide-[#1D2534] overflow-hidden rounded-xl border border-[#1F2736] bg-[#090C11]">
+            {experiments.map((exp) => {
+              const isExpanded = expandedId === exp.id;
+              const overallRate = exp.summary?.detection_rate ?? 0;
+              return (
+                <div key={exp.id}>
+                  <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                    <button
+                      type="button"
+                      onClick={() => setExpandedId(isExpanded ? null : exp.id)}
+                      className="flex flex-1 items-center gap-2.5 text-left"
+                    >
+                      {isExpanded ? (
+                        <ChevronDown className="h-4 w-4 text-[#8B98AC]" />
+                      ) : (
+                        <ChevronRight className="h-4 w-4 text-[#8B98AC]" />
+                      )}
+                      <Badge variant="outline" className="font-mono uppercase">
+                        {exp.algorithm}
+                      </Badge>
+                      <Badge variant={exp.experiment_type === "bulk" ? "default" : "warning"}>
+                        {exp.experiment_type}
+                      </Badge>
+                      <span className="font-mono text-xs tabular-nums text-[#94A3B8]">
+                        len {exp.number_length} ·{" "}
+                        {exp.experiment_type === "bulk"
+                          ? `${exp.sample_count} samples (seed ${exp.seed ?? "—"})`
+                          : "exhaustive"}
+                      </span>
+                      <span className="font-mono text-xs font-semibold tabular-nums text-[#F1F5F9]">
+                        {formatPct(overallRate)} caught
+                      </span>
+                    </button>
 
-                      <div className="flex items-center gap-2">
-                        <span className="hidden font-mono text-[11px] text-[#757B84] sm:inline">
-                          {new Date(exp.created_at).toLocaleString()}
-                        </span>
-                        <a
-                          href={api.getReportUrl(exp.id, "json")}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1 rounded-md border border-[#DCDAD1] bg-[#F6F5F1] px-2 py-1 text-[11px] font-medium text-[#14171A] hover:bg-[#EEEDE7]"
-                        >
-                          <Download className="h-3 w-3" />
-                          JSON
-                        </a>
-                        <a
-                          href={api.getReportUrl(exp.id, "csv")}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1 rounded-md border border-[#DCDAD1] bg-[#F6F5F1] px-2 py-1 text-[11px] font-medium text-[#14171A] hover:bg-[#EEEDE7]"
-                        >
-                          <Download className="h-3 w-3" />
-                          CSV
-                        </a>
+                    <div className="flex items-center gap-2">
+                      <a
+                        href={api.getReportUrl(exp.id, "json")}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 rounded-md border border-[#273142] bg-[#141A27] px-2 py-1 text-[11px] font-medium text-[#E2E8F0] hover:border-[#3B82F6]"
+                      >
+                        <Download className="h-3 w-3" />
+                        JSON
+                      </a>
+                      <a
+                        href={api.getReportUrl(exp.id, "csv")}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 rounded-md border border-[#273142] bg-[#141A27] px-2 py-1 text-[11px] font-medium text-[#E2E8F0] hover:border-[#3B82F6]"
+                      >
+                        <Download className="h-3 w-3" />
+                        CSV
+                      </a>
+                    </div>
+                  </div>
+
+                  {isExpanded && (
+                    <div className="border-t border-[#1D2534] bg-[#0D111A] px-4 py-3">
+                      <div className="mb-2 flex flex-wrap gap-4 font-mono text-[11px] text-[#8B98AC]">
+                        <span>ID: {exp.id}</span>
+                        <span>{new Date(exp.created_at).toLocaleString()}</span>
+                        {typeof exp.parameters?.sample_digest === "string" && (
+                          <span>Digest: {exp.parameters.sample_digest}</span>
+                        )}
+                      </div>
+                      <div className="overflow-x-auto rounded-lg border border-[#1F2736] bg-[#090C11]">
+                        <table className="w-full text-left text-xs">
+                          <thead className="border-b border-[#1F2736] bg-[#111622] text-[10px] font-semibold uppercase text-[#94A3B8]">
+                            <tr>
+                              <th className="px-3 py-1.5">Error Type</th>
+                              <th className="px-3 py-1.5 text-right">Effective</th>
+                              <th className="px-3 py-1.5 text-right">Check-Digit %</th>
+                              <th className="px-3 py-1.5 text-right">Length-Check %</th>
+                              <th className="px-3 py-1.5 text-right">Total %</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-[#181E2B] font-mono tabular-nums">
+                            {exp.per_error_type.map((row) => (
+                              <tr key={row.error_type}>
+                                <td className="px-3 py-1.5 font-sans text-[#CBD5E1]">
+                                  {formatErrorTypeLabel(row.error_type, errorLabelMap)}
+                                </td>
+                                <td className="px-3 py-1.5 text-right text-[#CBD5E1]">
+                                  {row.effective_trials}
+                                </td>
+                                <td className="px-3 py-1.5 text-right text-[#34D399]">
+                                  {formatPct(row.check_digit_detection_rate)}
+                                </td>
+                                <td className="px-3 py-1.5 text-right text-[#FBBF24]">
+                                  {formatPct(row.length_check_detection_rate)}
+                                </td>
+                                <td className="px-3 py-1.5 text-right font-semibold text-[#F1F5F9]">
+                                  {formatPct(row.detection_rate)}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
                       </div>
                     </div>
-
-                    {isExpanded && (
-                      <div className="border-t border-[#ECEAE3] bg-[#F6F5F1] px-4 py-3">
-                        <div className="mb-2 flex flex-wrap gap-4 font-mono text-[11px] text-[#525860]">
-                          <span>Experiment ID: {exp.id}</span>
-                          {typeof exp.parameters?.sample_digest === "string" && (
-                            <span>Sample Digest: {exp.parameters.sample_digest}</span>
-                          )}
-                        </div>
-                        <div className="overflow-x-auto rounded-md border border-[#DCDAD1] bg-white">
-                          <table className="w-full text-left text-xs">
-                            <thead className="border-b border-[#DCDAD1] bg-[#F6F5F1] text-[10px] font-semibold uppercase text-[#525860]">
-                              <tr>
-                                <th className="px-3 py-1.5">Error Type</th>
-                                <th className="px-3 py-1.5 text-right">Effective</th>
-                                <th className="px-3 py-1.5 text-right">Check-Digit %</th>
-                                <th className="px-3 py-1.5 text-right">Length-Check %</th>
-                                <th className="px-3 py-1.5 text-right">Total %</th>
-                              </tr>
-                            </thead>
-                            <tbody className="divide-y divide-[#ECEAE3] font-mono tabular-nums">
-                              {exp.per_error_type.map((row) => (
-                                <tr key={row.error_type}>
-                                  <td className="px-3 py-1.5 font-sans text-[#3D4249]">
-                                    {formatErrorTypeLabel(row.error_type, errorLabelMap)}
-                                  </td>
-                                  <td className="px-3 py-1.5 text-right">
-                                    {row.effective_trials}
-                                  </td>
-                                  <td className="px-3 py-1.5 text-right text-[#0F766E]">
-                                    {formatPct(row.check_digit_detection_rate)}
-                                  </td>
-                                  <td className="px-3 py-1.5 text-right text-[#B45309]">
-                                    {formatPct(row.length_check_detection_rate)}
-                                  </td>
-                                  <td className="px-3 py-1.5 text-right font-semibold text-[#14171A]">
-                                    {formatPct(row.detection_rate)}
-                                  </td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
       </section>
     </div>
   );

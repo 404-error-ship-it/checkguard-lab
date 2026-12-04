@@ -268,3 +268,21 @@ class AnalyticsResponse(BaseModel):
     algorithm_filter: Optional[str]
     by_algorithm_and_error_type: List[Dict[str, Any]]
     report_formats: List[Literal["json", "csv"]] = ["json", "csv"]
+
+
+class CodePipelineStageSchema(BaseModel):
+    stage: str
+    summary: str
+    lines: List[int]
+
+
+class CodeTraceResponse(BaseModel):
+    operation: str
+    algorithm: str
+    module_path: str
+    symbol: str
+    start_line: int
+    end_line: int
+    highlight_lines: List[int]
+    source: str
+    pipeline_stages: List[CodePipelineStageSchema]

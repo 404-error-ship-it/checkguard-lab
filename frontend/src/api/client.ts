@@ -309,6 +309,45 @@ export interface MetricsAnalyzeResponse {
   disclaimer: string;
 }
 
+export interface CodePipelineStage {
+  stage: string;
+  summary: string;
+  lines: number[];
+}
+
+export interface CodeTraceResponse {
+  operation: string;
+  algorithm: string;
+  module_path: string;
+  symbol: string;
+  start_line: number;
+  end_line: number;
+  highlight_lines: number[];
+  source: string;
+  pipeline_stages: CodePipelineStage[];
+}
+
+export interface ExecutionEvent {
+  id: number;
+  operation:
+    | "validate"
+    | "compute"
+    | "simulate"
+    | "exhaustive"
+    | "metrics"
+    | "bulk"
+    | "recommend"
+    | "generate";
+  algorithm: string;
+  method: "GET" | "POST";
+  endpoint: string;
+  status: number;
+  latencyMs: number;
+  timestamp: string;
+  requestPayload: unknown;
+  responsePayload: unknown;
+}
+
 export interface MetricsSummaryResponse {
   total_experiments: number;
   algorithm_filter: string | null;
@@ -337,6 +376,45 @@ export interface MetricsSummaryResponse {
   }>;
   warnings: string[];
   disclaimer: string;
+}
+
+export interface CodePipelineStage {
+  stage: string;
+  summary: string;
+  lines: number[];
+}
+
+export interface CodeTraceResponse {
+  operation: string;
+  algorithm: string;
+  module_path: string;
+  symbol: string;
+  start_line: number;
+  end_line: number;
+  highlight_lines: number[];
+  source: string;
+  pipeline_stages: CodePipelineStage[];
+}
+
+export interface ExecutionEvent {
+  id: number;
+  operation:
+    | "validate"
+    | "compute"
+    | "simulate"
+    | "exhaustive"
+    | "metrics"
+    | "bulk"
+    | "recommend"
+    | "generate";
+  algorithm: string;
+  method: "GET" | "POST";
+  endpoint: string;
+  status: number;
+  latencyMs: number;
+  timestamp: string;
+  requestPayload: unknown;
+  responsePayload: unknown;
 }
 
 const API_BASE =
@@ -461,5 +539,11 @@ export const api = {
       algorithm
         ? `/metrics/summary?algorithm=${encodeURIComponent(algorithm)}`
         : "/metrics/summary"
+    ),
+  getCodeTrace: (operation: string, algorithm?: string) =>
+    apiRequest<CodeTraceResponse>(
+      `/code-trace?operation=${encodeURIComponent(operation)}&algorithm=${encodeURIComponent(
+        algorithm || "luhn"
+      )}`
     ),
 };

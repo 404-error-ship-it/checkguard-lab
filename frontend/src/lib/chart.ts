@@ -10,19 +10,19 @@ import {
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, Tooltip, Legend, Title);
 
-ChartJS.defaults.color = "#525860";
-ChartJS.defaults.borderColor = "#ECEAE3";
+ChartJS.defaults.color = "#94A3B8";
+ChartJS.defaults.borderColor = "#1E2634";
 ChartJS.defaults.font.family =
   '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, sans-serif';
-ChartJS.defaults.plugins.legend.labels.color = "#3D4249";
-ChartJS.defaults.plugins.title.color = "#14171A";
+ChartJS.defaults.plugins.legend.labels.color = "#CBD5E1";
+ChartJS.defaults.plugins.title.color = "#F1F5F9";
 
 export const CHART_COLORS = {
-  cobalt: "rgba(29, 78, 216, 0.88)",
-  teal: "rgba(15, 118, 110, 0.88)",
-  amber: "rgba(180, 83, 9, 0.85)",
-  crimson: "rgba(185, 28, 28, 0.85)",
-  slate: "rgba(82, 88, 96, 0.78)",
+  cobalt: "rgba(59, 130, 246, 0.88)",
+  teal: "rgba(16, 185, 129, 0.86)",
+  amber: "rgba(245, 158, 11, 0.86)",
+  crimson: "rgba(239, 68, 68, 0.86)",
+  slate: "rgba(148, 163, 184, 0.72)",
 };
 
 export function formatPct(rate: number, decimals = 2): string {

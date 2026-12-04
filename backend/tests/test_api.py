@@ -169,3 +169,17 @@ def test_openapi_docs_include_examples(api_client: TestClient):
     schema = api_client.get("/openapi.json").json()
     validate_schema = schema["components"]["schemas"]["ValidateRequest"]
     assert "examples" in validate_schema
+
+
+def test_code_trace_endpoint_returns_live_source(api_client: TestClient):
+    res = api_client.get("/api/v1/code-trace?operation=validate&algorithm=luhn")
+    assert res.status_code == 200
+    body = res.json()
+    assert body["symbol"] == "LuhnAlgorithm.validate_digits"
+    assert body["module_path"] == "backend/app/algorithms/luhn.py"
+    assert "def validate_digits" in body["source"]
+    assert len(body["highlight_lines"]) > 0
+    assert len(body["pipeline_stages"]) == 3
+
+    bad = api_client.get("/api/v1/code-trace?operation=unknown")
+    assert bad.status_code == 422

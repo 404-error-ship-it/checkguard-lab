@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.algorithms.registry import default_registry
 from app.analytics.bulk_runner import ExperimentEngine
+from app.api.code_trace import resolve_code_trace
 from app.api.schemas import (
     AlgorithmInfoSchema,
     AlgorithmsListResponse,
@@ -18,6 +19,7 @@ from app.api.schemas import (
     CalculationStepSchema,
     CheckDigitRequest,
     CheckDigitResponse,
+    CodeTraceResponse,
     ErrorTypeInfoSchema,
     ExhaustiveExperimentRequest,
     ExhaustiveExperimentResponse,
@@ -294,3 +296,15 @@ def get_report_endpoint(
             "Content-Disposition": f'inline; filename="report-{report.experiment_id}.json"'
         },
     )
+
+
+@router.get(
+    "/code-trace",
+    response_model=CodeTraceResponse,
+    summary="Inspect live backend Python source for an executed operation",
+)
+def get_code_trace_endpoint(
+    operation: str = Query(default="validate", min_length=1, max_length=32),
+    algorithm: Optional[str] = Query(default="luhn", max_length=32),
+) -> CodeTraceResponse:
+    return CodeTraceResponse(**resolve_code_trace(operation=operation, algorithm=algorithm))
