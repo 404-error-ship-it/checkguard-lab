@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { VerifyProcessView } from "@/components/VerifyProcessView";
 import { ErrorLabView } from "@/components/ErrorLabView";
 import { BenchmarkAdvisorView } from "@/components/BenchmarkAdvisorView";
-import FluxLines from "@/components/FluxLines";
+import GradientASCII from "@/components/GradientASCII";
 import DecryptedText from "@/components/DecryptedText";
 import { cn } from "@/lib/utils";
 
@@ -91,20 +91,17 @@ export function App() {
 
   return (
     <div className="relative min-h-screen overflow-x-hidden bg-[#0B0E14] text-[#F1F5F9]">
-      {/* Interactive FluxLines Backdrop */}
+      {/* Interactive GradientASCII Horizon Backdrop */}
       <div className="pointer-events-none fixed inset-0 z-0" aria-hidden="true">
-        <FluxLines
-          colors={["#1e3a8a", "#3b82f6", "#0f766e"]}
-          speed={0.35}
-          scale={1.8}
-          glow={1.1}
-          rimWidth={0.2}
-          lineWidth={1}
-          opacity={0.38}
-          flowDirection="down"
-          mouseInteraction
-          clickSwirl
-          transparent
+        <GradientASCII
+          colors={["#00545f", "#f6f8ff", "#d6fb00", "#ecffb6"]}
+          shape="horizon"
+          characters=" =+xX0S8#@"
+          cellSize={18}
+          density={0.8}
+          glyphOpacity={0.68}
+          scale={1.6}
+          clickEffect="burst"
         />
       </div>
 
