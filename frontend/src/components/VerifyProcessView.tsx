@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useState } from "react";
+import React, { Suspense, lazy, useEffect, useId, useState } from "react";
 import {
   AlertTriangle,
   ArrowRight,
@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   Copy,
   Dices,
+  ScanBarcode,
   ShieldCheck,
   XCircle,
 } from "lucide-react";
@@ -23,6 +24,11 @@ import { Input } from "@/components/ui/input";
 import { DigitRibbon } from "@/components/DigitRibbon";
 import { HowItWorksFlow } from "@/components/HowItWorksFlow";
 import { StepTraceTable } from "@/components/StepTraceTable";
+import type { ScannedBarcodePayload } from "@/components/BarcodeScanner";
+
+const BarcodeScanner = lazy(() =>
+  import("@/components/BarcodeScanner").then((m) => ({ default: m.BarcodeScanner }))
+);
 import { cn } from "@/lib/utils";
 
 interface VerifyProcessViewProps {
@@ -70,6 +76,7 @@ export const VerifyProcessView: React.FC<VerifyProcessViewProps> = ({
   const [checkDigitRes, setCheckDigitRes] = useState<CheckDigitResponse | null>(null);
   const [copied, setCopied] = useState(false);
   const [hoveredPos, setHoveredPos] = useState<number | null>(null);
+  const [scannerOpen, setScannerOpen] = useState(false);
 
   const runValidate = async (algoKey: string, value: string) => {
     setLoading(true);
@@ -326,6 +333,16 @@ export const VerifyProcessView: React.FC<VerifyProcessViewProps> = ({
                   <Dices className="h-4 w-4" />
                   Random Valid
                 </Button>
+                <Button
+                  type="button"
+                  variant={scannerOpen ? "secondary" : "outline"}
+                  onClick={() => setScannerOpen((prev) => !prev)}
+                  aria-expanded={scannerOpen}
+                  className="h-10"
+                >
+                  <ScanBarcode className="h-4 w-4 text-[#60A5FA]" />
+                  {scannerOpen ? "Hide Scanner" : "Scan Barcode"}
+                </Button>
               </div>
             </form>
           ) : (
@@ -396,6 +413,28 @@ export const VerifyProcessView: React.FC<VerifyProcessViewProps> = ({
               </button>
             ))}
           </div>
+
+          {scannerOpen && (
+            <Suspense
+              fallback={
+                <div className="rounded-xl border border-[#222B3B] bg-[#0D111A] p-4 text-xs text-[#94A3B8]">
+                  Loading barcode scanner engine...
+                </div>
+              }
+            >
+              <BarcodeScanner
+                onScan={async (scanned: ScannedBarcodePayload) => {
+                  setMode("validate");
+                  onSelectAlgorithm(scanned.suggestedAlgorithm);
+                  setNumberInput(scanned.digits);
+                  setPayloadInput(scanned.digits.slice(0, -1));
+                  setScannerOpen(false);
+                  await runValidate(scanned.suggestedAlgorithm, scanned.digits);
+                }}
+                onClose={() => setScannerOpen(false)}
+              />
+            </Suspense>
+          )}
 
           {error && (
             <div
