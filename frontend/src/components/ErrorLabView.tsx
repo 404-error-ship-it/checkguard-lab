@@ -20,6 +20,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
 import { DigitRibbon } from "@/components/DigitRibbon";
+import SpecularButton from "@/components/SpecularButton";
 import { formatPct } from "@/lib/chart";
 import { cn } from "@/lib/utils";
 
@@ -344,15 +345,24 @@ export const ErrorLabView: React.FC<ErrorLabViewProps> = ({
           </div>
 
           <div className="flex flex-wrap gap-2 sm:col-span-3">
-            <Button
+            <SpecularButton
               type="button"
+              size="sm"
+              radius={10}
+              tint="#2563EB"
+              tintOpacity={0.32}
+              textColor="#F8FAFC"
+              lineColor="#93C5FD"
+              baseColor="#2563EB"
+              glow={0.8}
+              proximity={220}
               onClick={() => runSimulation()}
               disabled={simLoading || !sourceNumber.trim()}
-              className="flex-1"
+              className="h-9 flex-1"
             >
               <FlaskConical className="h-4 w-4" />
               {simLoading ? "Running..." : "Inject Error"}
-            </Button>
+            </SpecularButton>
           </div>
         </div>
 

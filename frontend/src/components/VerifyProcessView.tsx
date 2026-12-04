@@ -23,6 +23,7 @@ import { Input } from "@/components/ui/input";
 import { DigitRibbon } from "@/components/DigitRibbon";
 import { HowItWorksFlow } from "@/components/HowItWorksFlow";
 import DecryptedText from "@/components/DecryptedText";
+import SpecularButton from "@/components/SpecularButton";
 import type { ScannedBarcodePayload } from "@/components/BarcodeScanner";
 
 const BarcodeScanner = lazy(() =>
@@ -277,10 +278,23 @@ export const VerifyProcessView: React.FC<VerifyProcessViewProps> = ({
                 />
               </div>
               <div className="flex flex-wrap gap-2">
-                <Button type="submit" disabled={loading || !numberInput.trim()} className="h-10">
+                <SpecularButton
+                  type="submit"
+                  size="sm"
+                  radius={10}
+                  tint="#2563EB"
+                  tintOpacity={0.32}
+                  textColor="#F8FAFC"
+                  lineColor="#93C5FD"
+                  baseColor="#2563EB"
+                  glow={0.8}
+                  proximity={220}
+                  disabled={loading || !numberInput.trim()}
+                  className="h-10"
+                >
                   <ShieldCheck className="h-4 w-4" />
                   {loading ? "Verifying..." : "Verify"}
-                </Button>
+                </SpecularButton>
                 <Button
                   type="button"
                   variant="outline"
@@ -334,10 +348,23 @@ export const VerifyProcessView: React.FC<VerifyProcessViewProps> = ({
                 />
               </div>
               <div className="flex flex-wrap gap-2">
-                <Button type="submit" disabled={loading || !payloadInput.trim()} className="h-10">
+                <SpecularButton
+                  type="submit"
+                  size="sm"
+                  radius={10}
+                  tint="#2563EB"
+                  tintOpacity={0.32}
+                  textColor="#F8FAFC"
+                  lineColor="#93C5FD"
+                  baseColor="#2563EB"
+                  glow={0.8}
+                  proximity={220}
+                  disabled={loading || !payloadInput.trim()}
+                  className="h-10"
+                >
                   <Calculator className="h-4 w-4" />
                   {loading ? "Computing..." : "Compute Check Digit"}
-                </Button>
+                </SpecularButton>
                 <Button
                   type="button"
                   variant="outline"
