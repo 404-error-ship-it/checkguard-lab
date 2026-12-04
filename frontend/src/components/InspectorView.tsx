@@ -1,8 +1,9 @@
-import React, { useState } from "react";
+import React, { useEffect, useId, useState } from "react";
 import {
   AlertTriangle,
   ArrowRight,
   Calculator,
+  Check,
   CheckCircle2,
   Copy,
   Dices,
@@ -17,13 +18,6 @@ import {
 } from "@/api/client";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Input, Select } from "@/components/ui/input";
 import { DigitRibbon } from "@/components/DigitRibbon";
 import { StepTraceTable } from "@/components/StepTraceTable";
@@ -41,10 +35,10 @@ const SAMPLE_NUMBERS: Record<string, { full: string; payload: string }> = {
 };
 
 const QUICK_VECTORS = [
-  { label: "Luhn Valid (79927398713)", algorithm: "luhn", number: "79927398713" },
-  { label: "Luhn Invalid (4111...1112)", algorithm: "luhn", number: "4111111111111112" },
-  { label: "EAN-13 Valid (4006381333931)", algorithm: "ean13", number: "4006381333931" },
-  { label: "EAN-13 Leading 0 (0012345678905)", algorithm: "ean13", number: "0012345678905" },
+  { label: "Luhn Valid", algorithm: "luhn", number: "79927398713" },
+  { label: "Luhn Mismatch", algorithm: "luhn", number: "4111111111111112" },
+  { label: "EAN-13 Valid", algorithm: "ean13", number: "4006381333931" },
+  { label: "EAN-13 Leading Zero", algorithm: "ean13", number: "0012345678905" },
 ];
 
 export const InspectorView: React.FC<InspectorViewProps> = ({
@@ -54,6 +48,9 @@ export const InspectorView: React.FC<InspectorViewProps> = ({
   onSendToSimulator,
 }) => {
   const activeAlgo = algorithms.find((a) => a.key === selectedAlgorithm) || algorithms[0];
+  const algoSelectId = useId();
+  const numberInputId = useId();
+  const payloadInputId = useId();
 
   const [mode, setMode] = useState<"validate" | "compute">("validate");
   const [numberInput, setNumberInput] = useState<string>("79927398713");
@@ -65,15 +62,49 @@ export const InspectorView: React.FC<InspectorViewProps> = ({
   const [checkDigitRes, setCheckDigitRes] = useState<CheckDigitResponse | null>(null);
   const [copied, setCopied] = useState(false);
 
-  const handleAlgoChange = (key: string) => {
+  // Immediately verify the default vector on mount so first viewport shows live evidence
+  useEffect(() => {
+    let active = true;
+    const bootstrap = async () => {
+      if (!activeAlgo) return;
+      const preset = SAMPLE_NUMBERS[activeAlgo.key]?.full || "79927398713";
+      try {
+        const res = await api.validate(activeAlgo.key, preset);
+        if (active) setValidateRes(res);
+      } catch {
+        // user can trigger manually on transient error
+      }
+    };
+    bootstrap();
+    return () => {
+      active = false;
+    };
+    // Run only on initial mount when algorithms load
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleAlgoChange = async (key: string) => {
     onSelectAlgorithm(key);
-    setValidateRes(null);
-    setCheckDigitRes(null);
     setError(null);
     const preset = SAMPLE_NUMBERS[key];
     if (preset) {
       setNumberInput(preset.full);
       setPayloadInput(preset.payload);
+      setLoading(true);
+      try {
+        if (mode === "validate") {
+          setValidateRes(await api.validate(key, preset.full));
+        } else {
+          setCheckDigitRes(await api.computeCheckDigit(key, preset.payload));
+        }
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Evaluation failed");
+      } finally {
+        setLoading(false);
+      }
+    } else {
+      setValidateRes(null);
+      setCheckDigitRes(null);
     }
   };
 
@@ -122,11 +153,9 @@ export const InspectorView: React.FC<InspectorViewProps> = ({
         setNumberInput(sample);
         setPayloadInput(sample.slice(0, -1));
         if (mode === "validate") {
-          const v = await api.validate(activeAlgo.key, sample);
-          setValidateRes(v);
+          setValidateRes(await api.validate(activeAlgo.key, sample));
         } else {
-          const c = await api.computeCheckDigit(activeAlgo.key, sample.slice(0, -1));
-          setCheckDigitRes(c);
+          setCheckDigitRes(await api.computeCheckDigit(activeAlgo.key, sample.slice(0, -1)));
         }
       }
     } catch (err) {
@@ -148,22 +177,25 @@ export const InspectorView: React.FC<InspectorViewProps> = ({
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-      {/* Left Column: Controls & Algorithm Specification */}
-      <div className="space-y-5 lg:col-span-5">
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <ShieldCheck className="h-4 w-4 text-blue-600" />
-              Identifier Workbench
-            </CardTitle>
-            <CardDescription>
-              Validate complete numbers or derive check digits via the backend engine.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
+      {/* Left Control Column */}
+      <div className="space-y-4 lg:col-span-5">
+        <section className="rounded-lg border border-[#DCDAD1] bg-white">
+          <div className="border-b border-[#ECEAE3] px-5 py-4">
+            <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-[#14171A]">
+              Identifier Verification Bench
+            </h2>
+            <p className="mt-0.5 text-xs text-[#525860]">
+              Preserve leading zeros and inspect exact check-digit arithmetic via the API.
+            </p>
+          </div>
+
+          <div className="space-y-4 p-5">
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-slate-600">Algorithm</label>
+              <label htmlFor={algoSelectId} className="block text-xs font-medium text-[#3D4249]">
+                Standard / Algorithm
+              </label>
               <Select
+                id={algoSelectId}
                 value={activeAlgo?.key || ""}
                 onChange={(e) => handleAlgoChange(e.target.value)}
               >
@@ -175,31 +207,40 @@ export const InspectorView: React.FC<InspectorViewProps> = ({
               </Select>
             </div>
 
-            <div className="grid grid-cols-2 rounded-lg bg-slate-100 p-1">
+            <div className="grid grid-cols-2 rounded-md border border-[#DCDAD1] bg-[#EEEDE7] p-0.5">
               <button
                 type="button"
                 onClick={() => {
                   setMode("validate");
                   setError(null);
                 }}
-                className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-all ${
+                className={`rounded-[5px] px-3 py-1.5 text-xs font-semibold transition-colors ${
                   mode === "validate"
-                    ? "bg-white text-slate-900 shadow-sm"
-                    : "text-slate-600 hover:text-slate-900"
+                    ? "bg-white text-[#14171A] shadow-sm"
+                    : "text-[#525860] hover:text-[#14171A]"
                 }`}
               >
-                Validate Number
+                Verify Number
               </button>
               <button
                 type="button"
-                onClick={() => {
+                onClick={async () => {
                   setMode("compute");
                   setError(null);
+                  if (!checkDigitRes && activeAlgo && payloadInput.trim()) {
+                    try {
+                      setCheckDigitRes(
+                        await api.computeCheckDigit(activeAlgo.key, payloadInput.trim())
+                      );
+                    } catch {
+                      // ignore
+                    }
+                  }
                 }}
-                className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-all ${
+                className={`rounded-[5px] px-3 py-1.5 text-xs font-semibold transition-colors ${
                   mode === "compute"
-                    ? "bg-white text-slate-900 shadow-sm"
-                    : "text-slate-600 hover:text-slate-900"
+                    ? "bg-white text-[#14171A] shadow-sm"
+                    : "text-[#525860] hover:text-[#14171A]"
                 }`}
               >
                 Compute Check Digit
@@ -210,83 +251,95 @@ export const InspectorView: React.FC<InspectorViewProps> = ({
               <form onSubmit={handleValidate} className="space-y-3">
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <label className="text-xs font-medium text-slate-600">
-                      Complete Identifier (with check digit)
+                    <label
+                      htmlFor={numberInputId}
+                      className="text-xs font-medium text-[#3D4249]"
+                    >
+                      Complete Identifier
                     </label>
-                    <span className="text-[11px] font-mono text-slate-400">
-                      len: {numberInput.trim().length}
+                    <span className="font-mono text-[11px] tabular-nums text-[#757B84]">
+                      {numberInput.trim().length} chars
                     </span>
                   </div>
                   <Input
+                    id={numberInputId}
                     value={numberInput}
                     onChange={(e) => setNumberInput(e.target.value)}
                     placeholder={
                       activeAlgo?.fixed_length
-                        ? `Enter ${activeAlgo.fixed_length}-digit number`
+                        ? `Enter ${activeAlgo.fixed_length}-digit identifier`
                         : "Enter numeric identifier"
                     }
-                    className="font-mono text-base tracking-wider"
+                    className="h-10 font-mono text-base tracking-[0.12em]"
                   />
                 </div>
+
                 <div className="flex flex-wrap gap-2">
                   <Button type="submit" disabled={loading || !numberInput.trim()} className="flex-1">
                     <ShieldCheck className="h-4 w-4" />
-                    {loading ? "Validating..." : "Validate"}
+                    {loading ? "Verifying..." : "Verify Identifier"}
                   </Button>
                   <Button
                     type="button"
                     variant="outline"
                     onClick={handleGenerateSample}
                     disabled={loading}
-                    title="Generate a fresh valid number from backend"
                   >
                     <Dices className="h-4 w-4" />
                     Generate Valid
                   </Button>
                 </div>
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  {QUICK_VECTORS.map((v) => (
-                    <button
-                      key={v.label}
-                      type="button"
-                      onClick={async () => {
-                        onSelectAlgorithm(v.algorithm);
-                        setNumberInput(v.number);
-                        setLoading(true);
-                        setError(null);
-                        try {
-                          const res = await api.validate(v.algorithm, v.number);
-                          setValidateRes(res);
-                        } catch (err) {
-                          setError(
-                            err instanceof Error ? err.message : "Validation request failed"
-                          );
-                        } finally {
-                          setLoading(false);
-                        }
-                      }}
-                      className="rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] text-slate-600 transition-colors hover:bg-slate-100"
-                    >
-                      {v.label}
-                    </button>
-                  ))}
+
+                <div className="pt-1">
+                  <div className="mb-1.5 text-[11px] font-medium text-[#757B84]">
+                    Reference test vectors
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {QUICK_VECTORS.map((v) => (
+                      <button
+                        key={v.label}
+                        type="button"
+                        onClick={async () => {
+                          onSelectAlgorithm(v.algorithm);
+                          setNumberInput(v.number);
+                          setPayloadInput(v.number.slice(0, -1));
+                          setLoading(true);
+                          setError(null);
+                          try {
+                            setValidateRes(await api.validate(v.algorithm, v.number));
+                          } catch (err) {
+                            setError(err instanceof Error ? err.message : "Validation failed");
+                          } finally {
+                            setLoading(false);
+                          }
+                        }}
+                        className="rounded-md border border-[#DCDAD1] bg-[#F6F5F1] px-2.5 py-1 text-[11px] font-medium text-[#3D4249] transition-colors hover:border-[#C8C5BA] hover:bg-[#EEEDE7]"
+                      >
+                        {v.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </form>
             ) : (
               <form onSubmit={handleCompute} className="space-y-3">
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <label className="text-xs font-medium text-slate-600">
+                    <label
+                      htmlFor={payloadInputId}
+                      className="text-xs font-medium text-[#3D4249]"
+                    >
                       Payload Digits (without check digit)
                     </label>
-                    <span className="text-[11px] font-mono text-slate-400">
-                      len: {payloadInput.trim().length}
+                    <span className="font-mono text-[11px] tabular-nums text-[#757B84]">
+                      {payloadInput.trim().length}
                       {activeAlgo?.fixed_length
                         ? ` / ${activeAlgo.fixed_length - 1} required`
-                        : ""}
+                        : " chars"}
                     </span>
                   </div>
                   <Input
+                    id={payloadInputId}
                     value={payloadInput}
                     onChange={(e) => setPayloadInput(e.target.value)}
                     placeholder={
@@ -294,7 +347,7 @@ export const InspectorView: React.FC<InspectorViewProps> = ({
                         ? `Enter ${activeAlgo.fixed_length - 1} payload digits`
                         : "Enter numeric payload"
                     }
-                    className="font-mono text-base tracking-wider"
+                    className="h-10 font-mono text-base tracking-[0.12em]"
                   />
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -316,90 +369,89 @@ export const InspectorView: React.FC<InspectorViewProps> = ({
             )}
 
             {error && (
-              <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+              <div
+                role="alert"
+                className="rounded-md border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-xs text-[#B91C1C]"
+              >
                 {error}
               </div>
             )}
-          </CardContent>
-        </Card>
+          </div>
+        </section>
 
         {activeAlgo && (
-          <Card>
-            <CardHeader className="pb-2">
-              <div className="flex items-center justify-between">
-                <CardTitle className="text-sm">{activeAlgo.name} Specification</CardTitle>
-                <Badge variant="outline" className="font-mono">
-                  {activeAlgo.fixed_length
-                    ? `Fixed ${activeAlgo.fixed_length} digits`
-                    : `${activeAlgo.min_length}–${activeAlgo.max_length ?? "∞"} digits`}
-                </Badge>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-3 text-xs text-slate-600">
-              <p className="leading-relaxed">{activeAlgo.description}</p>
-              {activeAlgo.known_weaknesses.length > 0 && (
-                <div className="rounded-lg border border-amber-200 bg-amber-50/70 p-3 space-y-1.5">
-                  <div className="flex items-center gap-1.5 font-semibold text-amber-800">
-                    <AlertTriangle className="h-3.5 w-3.5" />
-                    Known Algebraic Blind Spots
-                  </div>
-                  <ul className="list-disc space-y-1 pl-4 text-amber-900/90">
-                    {activeAlgo.known_weaknesses.map((w, i) => (
-                      <li key={i}>{w}</li>
-                    ))}
-                  </ul>
+          <section className="rounded-lg border border-[#DCDAD1] bg-white p-5 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold text-[#14171A]">{activeAlgo.name}</h3>
+              <Badge variant="outline" className="font-mono">
+                {activeAlgo.fixed_length
+                  ? `Fixed ${activeAlgo.fixed_length} digits`
+                  : `${activeAlgo.min_length}–${activeAlgo.max_length ?? "∞"} digits`}
+              </Badge>
+            </div>
+            <p className="text-xs leading-relaxed text-[#525860]">{activeAlgo.description}</p>
+            {activeAlgo.known_weaknesses.length > 0 && (
+              <div className="rounded-md border border-[#FDE68A] bg-[#FFFBEB] p-3 space-y-1.5">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-[#B45309]">
+                  <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                  Structural Blind Spots
                 </div>
-              )}
-            </CardContent>
-          </Card>
+                <ul className="list-disc space-y-1 pl-4 text-xs leading-relaxed text-[#92400E]">
+                  {activeAlgo.known_weaknesses.map((w, i) => (
+                    <li key={i}>{w}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </section>
         )}
       </div>
 
-      {/* Right Column: Live Trace & Visual Ribbon */}
+      {/* Right Specimen & Trace Column */}
       <div className="lg:col-span-7">
-        <Card className="h-full">
-          <CardHeader>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <CardTitle>Evaluation & Step Trace</CardTitle>
-                <CardDescription>
-                  Position weights, digit folding, and check-digit verification.
-                </CardDescription>
-              </div>
-              {mode === "validate" && validateRes && (
-                <Badge variant={validateRes.is_valid ? "success" : "destructive"}>
-                  {validateRes.is_valid ? "VALID" : `INVALID (${validateRes.detected_by})`}
-                </Badge>
-              )}
-              {mode === "compute" && checkDigitRes && (
-                <Badge variant="default">Check Digit: {checkDigitRes.check_digit}</Badge>
-              )}
+        <section className="h-full rounded-lg border border-[#DCDAD1] bg-white">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#ECEAE3] px-5 py-4">
+            <div>
+              <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-[#14171A]">
+                Specimen Inspection &amp; Step Trace
+              </h2>
+              <p className="mt-0.5 text-xs text-[#525860]">
+                Position weights, digit folding, and modulo-10 verification output.
+              </p>
             </div>
-          </CardHeader>
+            {mode === "validate" && validateRes && (
+              <Badge variant={validateRes.is_valid ? "success" : "destructive"}>
+                {validateRes.is_valid ? "VALID CHECKSUM" : `INVALID (${validateRes.detected_by})`}
+              </Badge>
+            )}
+            {mode === "compute" && checkDigitRes && (
+              <Badge variant="default">Check Digit: {checkDigitRes.check_digit}</Badge>
+            )}
+          </div>
 
-          <CardContent className="space-y-5">
+          <div className="space-y-5 p-5">
             {mode === "validate" && validateRes && (
               <>
                 <div
-                  className={`flex flex-col gap-3 rounded-xl border p-4 sm:flex-row sm:items-center sm:justify-between ${
+                  className={`flex flex-col gap-3 rounded-lg border p-4 sm:flex-row sm:items-center sm:justify-between ${
                     validateRes.is_valid
-                      ? "border-emerald-200 bg-emerald-50/60"
-                      : "border-rose-200 bg-rose-50/60"
+                      ? "border-[#99F6E4] bg-[#F0FDFA]"
+                      : "border-[#FECACA] bg-[#FEF2F2]"
                   }`}
                 >
                   <div className="flex items-start gap-3">
                     {validateRes.is_valid ? (
-                      <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
+                      <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[#0F766E]" />
                     ) : (
-                      <XCircle className="mt-0.5 h-5 w-5 shrink-0 text-rose-600" />
+                      <XCircle className="mt-0.5 h-5 w-5 shrink-0 text-[#B91C1C]" />
                     )}
                     <div className="space-y-1">
-                      <p className="text-sm font-semibold text-slate-900">
+                      <p className="text-sm font-semibold text-[#14171A]">
                         {validateRes.is_valid
-                          ? "Identifier passed check-digit verification"
+                          ? "Checksum passed modulo-10 verification"
                           : validateRes.error_message || "Identifier failed verification"}
                       </p>
-                      <p className="text-xs text-slate-600">{validateRes.explanation}</p>
+                      <p className="text-xs text-[#3D4249]">{validateRes.explanation}</p>
                     </div>
                   </div>
                   {validateRes.is_valid && (
@@ -418,28 +470,28 @@ export const InspectorView: React.FC<InspectorViewProps> = ({
                 {!validateRes.is_valid &&
                   validateRes.actual_check_digit !== null &&
                   validateRes.expected_check_digit !== null && (
-                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                      <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
-                        <div className="text-[11px] text-slate-500">Detected By</div>
-                        <div className="mt-0.5 font-mono text-sm font-semibold text-slate-900">
+                    <div className="grid grid-cols-2 divide-y divide-[#DCDAD1] rounded-lg border border-[#DCDAD1] bg-[#F6F5F1] sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+                      <div className="p-3">
+                        <div className="text-[11px] text-[#525860]">Detected By</div>
+                        <div className="mt-0.5 font-mono text-sm font-semibold text-[#14171A]">
                           {validateRes.detected_by}
                         </div>
                       </div>
-                      <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
-                        <div className="text-[11px] text-slate-500">Actual Check Digit</div>
-                        <div className="mt-0.5 font-mono text-sm font-bold text-rose-600">
+                      <div className="p-3">
+                        <div className="text-[11px] text-[#525860]">Actual Digit</div>
+                        <div className="mt-0.5 font-mono text-sm font-bold text-[#B91C1C]">
                           {validateRes.actual_check_digit}
                         </div>
                       </div>
-                      <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
-                        <div className="text-[11px] text-slate-500">Expected Check Digit</div>
-                        <div className="mt-0.5 font-mono text-sm font-bold text-emerald-600">
+                      <div className="p-3">
+                        <div className="text-[11px] text-[#525860]">Expected Digit</div>
+                        <div className="mt-0.5 font-mono text-sm font-bold text-[#0F766E]">
                           {validateRes.expected_check_digit}
                         </div>
                       </div>
-                      <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
-                        <div className="text-[11px] text-slate-500">Remainder</div>
-                        <div className="mt-0.5 font-mono text-sm font-semibold text-slate-900">
+                      <div className="p-3">
+                        <div className="text-[11px] text-[#525860]">Remainder</div>
+                        <div className="mt-0.5 font-mono text-sm font-semibold text-[#14171A]">
                           {validateRes.remainder ?? "—"}
                         </div>
                       </div>
@@ -452,7 +504,7 @@ export const InspectorView: React.FC<InspectorViewProps> = ({
                       digits={numberInput.trim()}
                       steps={validateRes.steps}
                       checkDigitInvalid={!validateRes.is_valid}
-                      label="Digit-by-Digit Weighting"
+                      label="Specimen Digit Weighting"
                     />
                     <StepTraceTable
                       steps={validateRes.steps}
@@ -466,18 +518,18 @@ export const InspectorView: React.FC<InspectorViewProps> = ({
 
             {mode === "compute" && checkDigitRes && (
               <>
-                <div className="flex flex-col gap-3 rounded-xl border border-blue-200 bg-blue-50/50 p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex flex-col gap-3 rounded-lg border border-[#BFDBFE] bg-[#EFF6FF] p-4 sm:flex-row sm:items-center sm:justify-between">
                   <div className="space-y-1">
-                    <div className="text-xs font-medium uppercase tracking-wider text-blue-700">
-                      Complete Valid Identifier
+                    <div className="text-[11px] font-semibold uppercase tracking-wider text-[#1E40AF]">
+                      Computed Complete Identifier
                     </div>
-                    <div className="flex items-center gap-2 font-mono text-xl font-bold tracking-wider text-slate-900">
+                    <div className="flex items-center gap-1.5 font-mono text-xl font-bold tracking-[0.1em] text-[#14171A]">
                       <span>{checkDigitRes.complete_number.slice(0, -1)}</span>
-                      <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-emerald-800">
+                      <span className="rounded border border-[#5EEAD4] bg-[#F0FDFA] px-1.5 py-0.5 text-[#0F766E]">
                         {checkDigitRes.check_digit}
                       </span>
                     </div>
-                    <p className="text-xs text-slate-600">{checkDigitRes.explanation}</p>
+                    <p className="text-xs text-[#3D4249]">{checkDigitRes.explanation}</p>
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <Button
@@ -485,7 +537,7 @@ export const InspectorView: React.FC<InspectorViewProps> = ({
                       variant="outline"
                       onClick={() => copyValue(checkDigitRes.complete_number)}
                     >
-                      <Copy className="h-3.5 w-3.5" />
+                      {copied ? <Check className="h-3.5 w-3.5 text-[#0F766E]" /> : <Copy className="h-3.5 w-3.5" />}
                       {copied ? "Copied" : "Copy"}
                     </Button>
                     <Button
@@ -511,20 +563,14 @@ export const InspectorView: React.FC<InspectorViewProps> = ({
 
             {((mode === "validate" && !validateRes) ||
               (mode === "compute" && !checkDigitRes)) && (
-              <div className="flex min-h-[260px] flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-8 text-center">
-                <ShieldCheck className="mb-2 h-8 w-8 text-slate-300" />
-                <p className="text-sm font-medium text-slate-700">
-                  Run {mode === "validate" ? "validation" : "check-digit calculation"} to inspect
-                  the weighted step trace
-                </p>
-                <p className="mt-1 max-w-md text-xs text-slate-500">
-                  Leading zeros are preserved throughout validation and trace generation. Numbers are
-                  processed strictly in-memory and never logged or stored.
+              <div className="flex min-h-[220px] flex-col items-center justify-center rounded-lg border border-dashed border-[#C8C5BA] bg-[#F6F5F1] p-8 text-center">
+                <p className="text-sm font-medium text-[#3D4249]">
+                  {loading ? "Evaluating identifier..." : "Enter a number on the left to inspect its trace"}
                 </p>
               </div>
             )}
-          </CardContent>
-        </Card>
+          </div>
+        </section>
       </div>
     </div>
   );

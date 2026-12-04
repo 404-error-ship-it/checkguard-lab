@@ -1,8 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
-  Activity,
   Award,
-  BarChart3,
   Database,
   FlaskConical,
   Gauge,
@@ -16,27 +14,39 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { InspectorView } from "@/components/InspectorView";
 import { SimulatorView } from "@/components/SimulatorView";
-import { BenchmarkView } from "@/components/BenchmarkView";
-import { AnalyticsView } from "@/components/AnalyticsView";
+import { MetricsBenchmarkView } from "@/components/MetricsBenchmarkView";
 import { RecommendationView } from "@/components/RecommendationView";
-import { MetricsView } from "@/components/MetricsView";
+import { AnalyticsView } from "@/components/AnalyticsView";
 
-type LabTab =
-  | "inspector"
-  | "simulator"
-  | "benchmark"
-  | "recommend"
-  | "metrics"
-  | "analytics";
+type LabTab = "inspector" | "simulator" | "benchmark" | "recommend" | "analytics";
 
 const TABS: Array<{ id: LabTab; label: string; icon: React.FC<{ className?: string }> }> = [
-  { id: "inspector", label: "Inspector & Calculator", icon: ShieldCheck },
-  { id: "simulator", label: "Simulator & Blind Spots", icon: FlaskConical },
-  { id: "benchmark", label: "Bulk Benchmark", icon: BarChart3 },
+  { id: "inspector", label: "Verify & Trace", icon: ShieldCheck },
+  { id: "simulator", label: "Simulate & Blind Spots", icon: FlaskConical },
+  { id: "benchmark", label: "Metrics & Benchmark", icon: Gauge },
   { id: "recommend", label: "Recommender", icon: Award },
-  { id: "metrics", label: "Confidence & Metrics", icon: Gauge },
-  { id: "analytics", label: "History & Analytics", icon: Database },
+  { id: "analytics", label: "History & Ledger", icon: Database },
 ];
+
+function BarcodeMark() {
+  return (
+    <svg
+      width="32"
+      height="32"
+      viewBox="0 0 32 32"
+      fill="none"
+      aria-hidden="true"
+      className="shrink-0"
+    >
+      <rect x="0.5" y="0.5" width="31" height="31" rx="6" fill="#14171A" stroke="#14171A" />
+      <rect x="6" y="7" width="2" height="18" fill="#F6F5F1" />
+      <rect x="10" y="7" width="1.5" height="18" fill="#F6F5F1" />
+      <rect x="13.5" y="7" width="3" height="18" fill="#F6F5F1" />
+      <rect x="18.5" y="7" width="1.5" height="18" fill="#F6F5F1" />
+      <rect x="22" y="7" width="4" height="18" fill="#3B82F6" />
+    </svg>
+  );
+}
 
 export function App() {
   const [activeTab, setActiveTab] = useState<LabTab>("inspector");
@@ -83,41 +93,40 @@ export function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 transition-colors">
-      {/* Top Laboratory Bar */}
-      <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
+    <div className="min-h-screen bg-[#F6F5F1] text-[#14171A]">
+      {/* Instrument Header */}
+      <header className="sticky top-0 z-20 border-b border-[#DCDAD1] bg-white">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
-          <div className="flex flex-wrap items-center justify-between gap-3 py-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-3 py-3">
             <div className="flex items-center gap-3">
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-600 text-white shadow-sm">
-                <Activity className="h-5 w-5" />
-              </div>
+              <BarcodeMark />
               <div>
-                <h1 className="text-base font-bold tracking-tight text-slate-900 sm:text-lg">
-                  Check-Digit Error Detection Lab
+                <h1 className="text-[16px] font-bold tracking-[-0.02em] text-[#14171A] sm:text-[18px]">
+                  CheckGuard — Check-Digit Error Detection Lab
                 </h1>
-                <p className="text-xs text-slate-500">
-                  Interactive arithmetic trace, transcription-error simulator &amp; Mod-10 benchmark
+                <p className="text-xs text-[#525860]">
+                  Arithmetic verification trace, transcription-error simulation &amp; statistical
+                  benchmarking
                 </p>
               </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="outline" className="gap-1.5 py-1 text-[11px] text-slate-600">
-                <Lock className="h-3 w-3 text-emerald-600" />
-                Zero raw-number persistence
+              <Badge variant="outline" className="gap-1.5 py-1">
+                <Lock className="h-3 w-3 text-[#0F766E]" />
+                In-memory · 0 raw numbers stored
               </Badge>
               {!bootLoading && !bootError && (
-                <Badge variant="success" className="gap-1.5 py-1 text-[11px]">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
+                <Badge variant="success" className="gap-1.5 py-1">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#0F766E]" />
                   {algorithms.length} Algorithms Ready
                 </Badge>
               )}
             </div>
           </div>
 
-          {/* Navigation Tabs */}
-          <nav className="-mb-px flex gap-1 overflow-x-auto" aria-label="Laboratory Views">
+          {/* Primary 5-Workspace Navigation */}
+          <nav className="-mb-px flex gap-1 overflow-x-auto" aria-label="Laboratory Workspaces">
             {TABS.map((tab) => {
               const Icon = tab.icon;
               const isActive = activeTab === tab.id;
@@ -126,13 +135,14 @@ export function App() {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`inline-flex shrink-0 items-center gap-2 border-b-2 px-3.5 py-2.5 text-xs font-semibold transition-colors sm:text-sm ${
+                  aria-current={isActive ? "page" : undefined}
+                  className={`inline-flex shrink-0 items-center gap-2 border-b-2 px-3.5 py-2.5 text-xs font-semibold transition-colors sm:text-[13px] ${
                     isActive
-                      ? "border-blue-600 text-blue-600"
-                      : "border-transparent text-slate-600 hover:border-slate-300 hover:text-slate-900"
+                      ? "border-[#1D4ED8] text-[#1D4ED8]"
+                      : "border-transparent text-[#525860] hover:border-[#C8C5BA] hover:text-[#14171A]"
                   }`}
                 >
-                  <Icon className="h-4 w-4" />
+                  <Icon className="h-3.5 w-3.5" />
                   {tab.label}
                 </button>
               );
@@ -141,24 +151,19 @@ export function App() {
         </div>
       </header>
 
-      {/* Main Workspace */}
+      {/* Main Bench */}
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
         {bootLoading ? (
-          <div className="flex min-h-[320px] items-center justify-center rounded-xl border border-slate-200 bg-white">
-            <div className="flex items-center gap-2.5 text-sm text-slate-500">
-              <RefreshCw className="h-4 w-4 animate-spin text-blue-600" />
-              Loading algorithm registry from backend...
-            </div>
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12" aria-busy="true">
+            <div className="h-72 animate-pulse rounded-lg border border-[#DCDAD1] bg-white lg:col-span-5" />
+            <div className="h-72 animate-pulse rounded-lg border border-[#DCDAD1] bg-white lg:col-span-7" />
           </div>
         ) : bootError ? (
-          <div className="mx-auto max-w-lg rounded-xl border border-rose-200 bg-white p-6 text-center shadow-sm">
-            <h2 className="text-sm font-semibold text-rose-700">
+          <div className="mx-auto max-w-lg rounded-lg border border-[#FECACA] bg-white p-6 text-center">
+            <h2 className="text-sm font-semibold text-[#B91C1C]">
               Backend Connection Unavailable
             </h2>
-            <p className="mt-1.5 text-xs text-slate-600">{bootError}</p>
-            <p className="mt-2 font-mono text-[11px] text-slate-500">
-              Start FastAPI: uvicorn app.main:app --reload --port 8000
-            </p>
+            <p className="mt-1.5 text-xs text-[#525860]">{bootError}</p>
             <Button onClick={loadMetadata} size="sm" className="mt-4">
               <RefreshCw className="h-3.5 w-3.5" />
               Retry Connection
@@ -184,25 +189,17 @@ export function App() {
               />
             )}
             {activeTab === "benchmark" && (
-              <BenchmarkView
+              <MetricsBenchmarkView
                 algorithms={algorithms}
                 errorTypes={errorTypes}
                 selectedAlgorithm={selectedAlgorithm}
                 onSelectAlgorithm={setSelectedAlgorithm}
+                refreshToken={refreshToken}
                 onExperimentSaved={() => setRefreshToken((n) => n + 1)}
               />
             )}
             {activeTab === "recommend" && (
               <RecommendationView
-                onExperimentSaved={() => setRefreshToken((n) => n + 1)}
-              />
-            )}
-            {activeTab === "metrics" && (
-              <MetricsView
-                algorithms={algorithms}
-                selectedAlgorithm={selectedAlgorithm}
-                onSelectAlgorithm={setSelectedAlgorithm}
-                refreshToken={refreshToken}
                 onExperimentSaved={() => setRefreshToken((n) => n + 1)}
               />
             )}

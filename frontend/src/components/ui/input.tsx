@@ -6,7 +6,7 @@ export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttribute
     <input
       type={type}
       className={cn(
-        "flex h-9 w-full rounded-lg border border-slate-200 bg-white px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-50",
+        "flex h-9 w-full rounded-md border border-[#C8C5BA] bg-white px-3 py-1.5 text-sm text-[#14171A] transition-colors placeholder:text-[#757B84] focus-visible:border-[#1D4ED8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/20 disabled:cursor-not-allowed disabled:bg-[#EEEDE7] disabled:opacity-60",
         className
       )}
       ref={ref}
@@ -22,7 +22,7 @@ export const Select = React.forwardRef<
 >(({ className, children, ...props }, ref) => (
   <select
     className={cn(
-      "flex h-9 w-full rounded-lg border border-slate-200 bg-white px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-50",
+      "flex h-9 w-full rounded-md border border-[#C8C5BA] bg-white px-3 py-1.5 text-sm text-[#14171A] transition-colors focus-visible:border-[#1D4ED8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/20 disabled:cursor-not-allowed disabled:bg-[#EEEDE7] disabled:opacity-60",
       className
     )}
     ref={ref}
