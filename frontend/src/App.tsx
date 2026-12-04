@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
-  Activity,
   FlaskConical,
   Gauge,
   Lock,
@@ -13,17 +12,15 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { VerifyProcessView } from "@/components/VerifyProcessView";
 import { ErrorLabView } from "@/components/ErrorLabView";
-import { PatternAnalyzerView } from "@/components/PatternAnalyzerView";
 import { BenchmarkAdvisorView } from "@/components/BenchmarkAdvisorView";
 import GradientASCII from "@/components/GradientASCII";
 import { cn } from "@/lib/utils";
 
-type WorkspaceTab = "verify" | "error_lab" | "patterns" | "benchmark";
+type WorkspaceTab = "verify" | "error_lab" | "benchmark";
 
 const TABS: Array<{ id: WorkspaceTab; label: string; icon: React.FC<{ className?: string }> }> = [
   { id: "verify", label: "Verify & Process", icon: ShieldCheck },
   { id: "error_lab", label: "Error & Blind-Spot Lab", icon: FlaskConical },
-  { id: "patterns", label: "Smart Pattern Analyzer", icon: Activity },
   { id: "benchmark", label: "Benchmark & Advisor", icon: Gauge },
 ];
 
@@ -199,13 +196,6 @@ export function App() {
                 selectedAlgorithm={selectedAlgorithm}
                 onSelectAlgorithm={setSelectedAlgorithm}
                 initialNumber={handoffNumber}
-                onExperimentSaved={() => setRefreshToken((n) => n + 1)}
-              />
-            )}
-
-            {activeTab === "patterns" && (
-              <PatternAnalyzerView
-                refreshToken={refreshToken}
                 onExperimentSaved={() => setRefreshToken((n) => n + 1)}
               />
             )}
