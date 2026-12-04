@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import {
   FlaskConical,
   Gauge,
@@ -7,13 +7,12 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import "@/lib/chart";
-import { AlgorithmInfo, ErrorTypeInfo, ExecutionEvent, api } from "@/api/client";
+import { AlgorithmInfo, ErrorTypeInfo, api } from "@/api/client";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { VerifyProcessView } from "@/components/VerifyProcessView";
 import { ErrorLabView } from "@/components/ErrorLabView";
 import { BenchmarkAdvisorView } from "@/components/BenchmarkAdvisorView";
-import { BackendCodeSlot } from "@/components/BackendCodeSlot";
 import GradientASCII from "@/components/GradientASCII";
 import { cn } from "@/lib/utils";
 
@@ -53,10 +52,6 @@ export function App() {
   const [handoffNumber, setHandoffNumber] = useState<string | null>(null);
   const [refreshToken, setRefreshToken] = useState<number>(0);
 
-  const [lastExecution, setLastExecution] = useState<ExecutionEvent | null>(null);
-  const [activeStageIndex, setActiveStageIndex] = useState<number | null>(null);
-  const execSeqRef = useRef(0);
-
   const [bootLoading, setBootLoading] = useState(true);
   const [bootError, setBootError] = useState<string | null>(null);
 
@@ -87,36 +82,11 @@ export function App() {
     loadMetadata();
   }, [loadMetadata]);
 
-  const handleRecordExecution = useCallback(
-    (event: Omit<ExecutionEvent, "id" | "timestamp">) => {
-      execSeqRef.current += 1;
-      setLastExecution({
-        ...event,
-        id: execSeqRef.current,
-        timestamp: new Date().toLocaleTimeString(),
-      });
-    },
-    []
-  );
-
   const handleSendToErrorLab = (algo: string, number: string) => {
     setSelectedAlgorithm(algo);
     setHandoffNumber(number);
-    setActiveStageIndex(null);
     setActiveTab("error_lab");
   };
-
-  const handleTabSwitch = (next: WorkspaceTab) => {
-    setActiveTab(next);
-    setActiveStageIndex(null);
-  };
-
-  const defaultOperation =
-    activeTab === "verify"
-      ? "validate"
-      : activeTab === "error_lab"
-      ? "simulate"
-      : "metrics";
 
   return (
     <div className="relative min-h-screen overflow-x-hidden bg-[#0B0E14] text-[#F1F5F9]">
@@ -139,7 +109,7 @@ export function App() {
 
       {/* Studio Header */}
       <header className="sticky top-0 z-20 border-b border-[#1D2534] bg-[#0B0E14]/92 backdrop-blur-sm">
-        <div className="mx-auto max-w-[1440px] px-4 sm:px-6">
+        <div className="mx-auto max-w-5xl px-4 sm:px-6">
           <div className="flex flex-wrap items-center justify-between gap-3 py-3">
             <div className="flex min-w-0 items-center gap-3">
               <BarcodeMark />
@@ -148,7 +118,7 @@ export function App() {
                   CheckGuard — Check-Digit Workbench
                 </h1>
                 <p className="text-xs text-[#94A3B8]">
-                  Arithmetic process trace, error injection &amp; live FastAPI execution inspector
+                  Check-digit verification, barcode scanning, error simulation &amp; benchmarking
                 </p>
               </div>
             </div>
@@ -175,7 +145,7 @@ export function App() {
                 <button
                   key={tab.id}
                   type="button"
-                  onClick={() => handleTabSwitch(tab.id)}
+                  onClick={() => setActiveTab(tab.id)}
                   aria-current={isActive ? "page" : undefined}
                   className={cn(
                     "inline-flex shrink-0 items-center gap-2 border-b-2 px-3.5 py-2.5 text-xs font-semibold transition-colors sm:text-[13px]",
@@ -193,13 +163,10 @@ export function App() {
         </div>
       </header>
 
-      {/* Main Split Workbench: Left Workspace + Right Docked Backend Execution Slot */}
-      <main className="relative z-10 mx-auto max-w-[1440px] px-4 py-6 sm:px-6">
+      {/* Main Workbench */}
+      <main className="relative z-10 mx-auto max-w-5xl px-4 py-6 sm:px-6">
         {bootLoading ? (
-          <div className="grid grid-cols-1 gap-6 xl:grid-cols-12" aria-busy="true">
-            <div className="h-80 animate-pulse rounded-xl border border-[#222B3B] bg-[#111622] xl:col-span-7" />
-            <div className="h-80 animate-pulse rounded-xl border border-[#222B3B] bg-[#111622] xl:col-span-5" />
-          </div>
+          <div className="h-80 animate-pulse rounded-xl border border-[#222B3B] bg-[#111622]" aria-busy="true" />
         ) : bootError ? (
           <div className="mx-auto max-w-lg rounded-xl border border-[#7F1D1D] bg-[#111622] p-6 text-center">
             <h2 className="text-sm font-semibold text-[#FCA5A5]">
@@ -212,57 +179,38 @@ export function App() {
             </Button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
-            {/* Left Primary Workspace */}
-            <div className="min-w-0 xl:col-span-7">
-              {activeTab === "verify" && (
-                <VerifyProcessView
-                  algorithms={algorithms}
-                  selectedAlgorithm={selectedAlgorithm}
-                  onSelectAlgorithm={setSelectedAlgorithm}
-                  onSendToErrorLab={handleSendToErrorLab}
-                  onExecution={handleRecordExecution}
-                  activeStageIndex={activeStageIndex}
-                  onSelectStage={setActiveStageIndex}
-                />
-              )}
-
-              {activeTab === "error_lab" && (
-                <ErrorLabView
-                  algorithms={algorithms}
-                  errorTypes={errorTypes}
-                  selectedAlgorithm={selectedAlgorithm}
-                  onSelectAlgorithm={setSelectedAlgorithm}
-                  initialNumber={handoffNumber}
-                  onExecution={handleRecordExecution}
-                  onExperimentSaved={() => setRefreshToken((n) => n + 1)}
-                />
-              )}
-
-              {activeTab === "benchmark" && (
-                <BenchmarkAdvisorView
-                  algorithms={algorithms}
-                  errorTypes={errorTypes}
-                  selectedAlgorithm={selectedAlgorithm}
-                  onSelectAlgorithm={setSelectedAlgorithm}
-                  refreshToken={refreshToken}
-                  onExperimentSaved={() => setRefreshToken((n) => n + 1)}
-                  onExecution={handleRecordExecution}
-                />
-              )}
-            </div>
-
-            {/* Right Persistent Backend Execution Slot */}
-            <div className="min-w-0 xl:sticky xl:top-[7.25rem] xl:col-span-5">
-              <BackendCodeSlot
-                execution={lastExecution}
-                operation={defaultOperation}
-                algorithm={selectedAlgorithm}
-                activeStageIndex={activeStageIndex}
-                onSelectStage={setActiveStageIndex}
+          <>
+            {activeTab === "verify" && (
+              <VerifyProcessView
+                algorithms={algorithms}
+                selectedAlgorithm={selectedAlgorithm}
+                onSelectAlgorithm={setSelectedAlgorithm}
+                onSendToErrorLab={handleSendToErrorLab}
               />
-            </div>
-          </div>
+            )}
+
+            {activeTab === "error_lab" && (
+              <ErrorLabView
+                algorithms={algorithms}
+                errorTypes={errorTypes}
+                selectedAlgorithm={selectedAlgorithm}
+                onSelectAlgorithm={setSelectedAlgorithm}
+                initialNumber={handoffNumber}
+                onExperimentSaved={() => setRefreshToken((n) => n + 1)}
+              />
+            )}
+
+            {activeTab === "benchmark" && (
+              <BenchmarkAdvisorView
+                algorithms={algorithms}
+                errorTypes={errorTypes}
+                selectedAlgorithm={selectedAlgorithm}
+                onSelectAlgorithm={setSelectedAlgorithm}
+                refreshToken={refreshToken}
+                onExperimentSaved={() => setRefreshToken((n) => n + 1)}
+              />
+            )}
+          </>
         )}
       </main>
     </div>

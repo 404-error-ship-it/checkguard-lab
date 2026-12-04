@@ -1,7 +1,7 @@
 import React, { useId, useMemo, useState } from "react";
 import { Bar } from "react-chartjs-2";
 import { AlertTriangle, Award, CheckCircle2, Info, Play, XCircle } from "lucide-react";
-import { ExecutionEvent, RecommendResponse, api } from "@/api/client";
+import { RecommendResponse, api } from "@/api/client";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
@@ -34,12 +34,10 @@ const PRESET_SCENARIOS = [
 
 interface RecommendationViewProps {
   onExperimentSaved?: () => void;
-  onExecution: (event: Omit<ExecutionEvent, "id" | "timestamp">) => void;
 }
 
 export const RecommendationView: React.FC<RecommendationViewProps> = ({
   onExperimentSaved,
-  onExecution,
 }) => {
   const fmtId = useId();
   const lenId = useId();
@@ -91,20 +89,9 @@ export const RecommendationView: React.FC<RecommendationViewProps> = ({
       benchmark_size: Number(benchmarkSize) || 200,
       seed: Number(seed) || 42,
     };
-    const t0 = performance.now();
     try {
       const res = await api.recommend(req);
       setResult(res);
-      onExecution({
-        operation: "recommend",
-        algorithm: res.recommended_algorithm || "luhn",
-        method: "POST",
-        endpoint: "/api/v1/recommend",
-        status: 200,
-        latencyMs: Math.round((performance.now() - t0) * 10) / 10,
-        requestPayload: req,
-        responsePayload: res,
-      });
       onExperimentSaved?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Recommendation request failed");

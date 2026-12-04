@@ -13,7 +13,6 @@ import {
   AlgorithmInfo,
   BulkExperimentResponse,
   ErrorTypeInfo,
-  ExecutionEvent,
   MetricsAnalyzeResponse,
   MetricsSummaryResponse,
   api,
@@ -40,7 +39,6 @@ interface MetricsBenchmarkViewProps {
   onSelectAlgorithm: (key: string) => void;
   refreshToken: number;
   onExperimentSaved?: () => void;
-  onExecution: (event: Omit<ExecutionEvent, "id" | "timestamp">) => void;
 }
 
 export const MetricsBenchmarkView: React.FC<MetricsBenchmarkViewProps> = ({
@@ -50,7 +48,6 @@ export const MetricsBenchmarkView: React.FC<MetricsBenchmarkViewProps> = ({
   onSelectAlgorithm,
   refreshToken,
   onExperimentSaved,
-  onExecution,
 }) => {
   const activeAlgo = algorithms.find((a) => a.key === selectedAlgorithm) || algorithms[0];
   const algoId = useId();
@@ -124,7 +121,6 @@ export const MetricsBenchmarkView: React.FC<MetricsBenchmarkViewProps> = ({
 
     setLoading(true);
     setError(null);
-    const t0 = performance.now();
     try {
       if (labMode === "metrics") {
         const req = {
@@ -137,16 +133,6 @@ export const MetricsBenchmarkView: React.FC<MetricsBenchmarkViewProps> = ({
         };
         const res = await api.analyzeMetrics(req);
         setMetricsRes(res);
-        onExecution({
-          operation: "metrics",
-          algorithm: activeAlgo.key,
-          method: "POST",
-          endpoint: "/api/v1/metrics/analyze",
-          status: 200,
-          latencyMs: Math.round((performance.now() - t0) * 10) / 10,
-          requestPayload: req,
-          responsePayload: res,
-        });
         if (persist) {
           onExperimentSaved?.();
           await loadSummary();
@@ -161,16 +147,6 @@ export const MetricsBenchmarkView: React.FC<MetricsBenchmarkViewProps> = ({
         };
         const res = await api.runBulkExperiment(req);
         setBulkRes(res);
-        onExecution({
-          operation: "bulk",
-          algorithm: activeAlgo.key,
-          method: "POST",
-          endpoint: "/api/v1/experiments/bulk",
-          status: 200,
-          latencyMs: Math.round((performance.now() - t0) * 10) / 10,
-          requestPayload: req,
-          responsePayload: res,
-        });
         onExperimentSaved?.();
         await loadSummary();
       }

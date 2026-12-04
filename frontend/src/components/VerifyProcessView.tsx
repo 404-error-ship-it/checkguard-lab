@@ -14,7 +14,6 @@ import {
 import {
   AlgorithmInfo,
   CheckDigitResponse,
-  ExecutionEvent,
   ValidateResponse,
   api,
 } from "@/api/client";
@@ -23,7 +22,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DigitRibbon } from "@/components/DigitRibbon";
 import { HowItWorksFlow } from "@/components/HowItWorksFlow";
-import { StepTraceTable } from "@/components/StepTraceTable";
 import type { ScannedBarcodePayload } from "@/components/BarcodeScanner";
 
 const BarcodeScanner = lazy(() =>
@@ -36,9 +34,6 @@ interface VerifyProcessViewProps {
   selectedAlgorithm: string;
   onSelectAlgorithm: (key: string) => void;
   onSendToErrorLab: (algorithm: string, number: string) => void;
-  onExecution: (event: Omit<ExecutionEvent, "id" | "timestamp">) => void;
-  activeStageIndex: number | null;
-  onSelectStage: (idx: number | null) => void;
 }
 
 const SAMPLE_NUMBERS: Record<string, { full: string; payload: string }> = {
@@ -58,9 +53,6 @@ export const VerifyProcessView: React.FC<VerifyProcessViewProps> = ({
   selectedAlgorithm,
   onSelectAlgorithm,
   onSendToErrorLab,
-  onExecution,
-  activeStageIndex,
-  onSelectStage,
 }) => {
   const activeAlgo = algorithms.find((a) => a.key === selectedAlgorithm) || algorithms[0];
   const numberInputId = useId();
@@ -75,26 +67,14 @@ export const VerifyProcessView: React.FC<VerifyProcessViewProps> = ({
   const [validateRes, setValidateRes] = useState<ValidateResponse | null>(null);
   const [checkDigitRes, setCheckDigitRes] = useState<CheckDigitResponse | null>(null);
   const [copied, setCopied] = useState(false);
-  const [hoveredPos, setHoveredPos] = useState<number | null>(null);
   const [scannerOpen, setScannerOpen] = useState(false);
 
   const runValidate = async (algoKey: string, value: string) => {
     setLoading(true);
     setError(null);
-    const t0 = performance.now();
     try {
       const res = await api.validate(algoKey, value);
       setValidateRes(res);
-      onExecution({
-        operation: "validate",
-        algorithm: algoKey,
-        method: "POST",
-        endpoint: "/api/v1/validate",
-        status: 200,
-        latencyMs: Math.round((performance.now() - t0) * 10) / 10,
-        requestPayload: { algorithm: algoKey, number: value },
-        responsePayload: res,
-      });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Validation failed");
     } finally {
@@ -105,20 +85,9 @@ export const VerifyProcessView: React.FC<VerifyProcessViewProps> = ({
   const runCompute = async (algoKey: string, payload: string) => {
     setLoading(true);
     setError(null);
-    const t0 = performance.now();
     try {
       const res = await api.computeCheckDigit(algoKey, payload);
       setCheckDigitRes(res);
-      onExecution({
-        operation: "compute",
-        algorithm: algoKey,
-        method: "POST",
-        endpoint: "/api/v1/check-digit",
-        status: 200,
-        latencyMs: Math.round((performance.now() - t0) * 10) / 10,
-        requestPayload: { algorithm: algoKey, payload },
-        responsePayload: res,
-      });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Check-digit computation failed");
     } finally {
@@ -136,7 +105,6 @@ export const VerifyProcessView: React.FC<VerifyProcessViewProps> = ({
 
   const handleAlgoChange = async (key: string) => {
     onSelectAlgorithm(key);
-    onSelectStage(null);
     const preset = SAMPLE_NUMBERS[key];
     if (preset) {
       setNumberInput(preset.full);
@@ -156,7 +124,6 @@ export const VerifyProcessView: React.FC<VerifyProcessViewProps> = ({
     if (!activeAlgo) return;
     setLoading(true);
     setError(null);
-    const t0 = performance.now();
     const req = {
       algorithm: activeAlgo.key,
       count: 1,
@@ -164,16 +131,6 @@ export const VerifyProcessView: React.FC<VerifyProcessViewProps> = ({
     };
     try {
       const gen = await api.generate(req);
-      onExecution({
-        operation: "generate",
-        algorithm: activeAlgo.key,
-        method: "POST",
-        endpoint: "/api/v1/generate",
-        status: 200,
-        latencyMs: Math.round((performance.now() - t0) * 10) / 10,
-        requestPayload: req,
-        responsePayload: gen,
-      });
       const sample = gen.numbers[0];
       if (sample) {
         setNumberInput(sample);
@@ -550,13 +507,34 @@ export const VerifyProcessView: React.FC<VerifyProcessViewProps> = ({
         totalSum={activeTotalSum}
         remainder={activeRemainder}
         checkDigit={checkDigitRes?.check_digit ?? null}
-        activeStageIndex={activeStageIndex}
-        onSelectStage={onSelectStage}
       />
 
-      {/* Digit Ribbon + Step Trace Table */}
+      {/* Digit Weights & Folded Values */}
       {activeSteps.length > 0 && (
-        <section className="space-y-4 rounded-xl border border-[#222B3B] bg-[#111622] p-5">
+        <section className="space-y-3 rounded-xl border border-[#222B3B] bg-[#111622] p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h4 className="text-xs font-semibold text-[#CBD5E1]">
+              {mode === "validate"
+                ? "Digit Weights & Folded Values"
+                : "Payload Weights & Appended Check Digit"}
+            </h4>
+            <div className="flex items-center gap-4 font-mono text-xs tabular-nums text-[#94A3B8]">
+              {activeTotalSum !== null && (
+                <span>
+                  Sum: <strong className="text-[#F1F5F9]">{activeTotalSum}</strong>
+                </span>
+              )}
+              {mode === "validate" && activeRemainder !== null && (
+                <span>
+                  Mod 10 Remainder:{" "}
+                  <strong className={activeRemainder === 0 ? "text-[#34D399]" : "text-[#F87171]"}>
+                    {activeRemainder}
+                  </strong>
+                </span>
+              )}
+            </div>
+          </div>
+
           <DigitRibbon
             digits={
               mode === "validate"
@@ -564,21 +542,7 @@ export const VerifyProcessView: React.FC<VerifyProcessViewProps> = ({
                 : checkDigitRes?.complete_number || payloadInput.trim()
             }
             steps={activeSteps}
-            highlightedPosition={hoveredPos}
-            onHoverPosition={setHoveredPos}
             checkDigitInvalid={mode === "validate" ? !validateRes?.is_valid : false}
-            label={
-              mode === "validate"
-                ? "Digit Weights & Folded Values"
-                : "Payload Weights & Appended Check Digit"
-            }
-          />
-          <StepTraceTable
-            steps={activeSteps}
-            totalSum={activeTotalSum}
-            remainder={mode === "validate" ? activeRemainder : undefined}
-            highlightedPosition={hoveredPos}
-            onHoverPosition={setHoveredPos}
           />
         </section>
       )}

@@ -11,7 +11,6 @@ import {
 import {
   AlgorithmInfo,
   ErrorTypeInfo,
-  ExecutionEvent,
   ExhaustiveExperimentResponse,
   SimulateResponse,
   UndetectedCase,
@@ -30,7 +29,6 @@ interface ErrorLabViewProps {
   selectedAlgorithm: string;
   onSelectAlgorithm: (key: string) => void;
   initialNumber?: string | null;
-  onExecution: (event: Omit<ExecutionEvent, "id" | "timestamp">) => void;
   onExperimentSaved?: () => void;
 }
 
@@ -45,7 +43,6 @@ export const ErrorLabView: React.FC<ErrorLabViewProps> = ({
   selectedAlgorithm,
   onSelectAlgorithm,
   initialNumber,
-  onExecution,
   onExperimentSaved,
 }) => {
   const activeAlgo = algorithms.find((a) => a.key === selectedAlgorithm) || algorithms[0];
@@ -97,7 +94,6 @@ export const ErrorLabView: React.FC<ErrorLabViewProps> = ({
     if (!activeAlgo) return;
     setGenLoading(true);
     setError(null);
-    const t0 = performance.now();
     const req = {
       algorithm: activeAlgo.key,
       count: 1,
@@ -105,16 +101,6 @@ export const ErrorLabView: React.FC<ErrorLabViewProps> = ({
     };
     try {
       const res = await api.generate(req);
-      onExecution({
-        operation: "generate",
-        algorithm: activeAlgo.key,
-        method: "POST",
-        endpoint: "/api/v1/generate",
-        status: 200,
-        latencyMs: Math.round((performance.now() - t0) * 10) / 10,
-        requestPayload: req,
-        responsePayload: res,
-      });
       if (res.numbers[0]) {
         setSourceNumber(res.numbers[0]);
         setSimResult(null);
@@ -155,20 +141,9 @@ export const ErrorLabView: React.FC<ErrorLabViewProps> = ({
 
     setSimLoading(true);
     setError(null);
-    const t0 = performance.now();
     try {
       const res = await api.simulate(req);
       setSimResult(res);
-      onExecution({
-        operation: "simulate",
-        algorithm: algoKey,
-        method: "POST",
-        endpoint: "/api/v1/simulate",
-        status: 200,
-        latencyMs: Math.round((performance.now() - t0) * 10) / 10,
-        requestPayload: req,
-        responsePayload: res,
-      });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Simulation failed");
     } finally {
@@ -182,21 +157,10 @@ export const ErrorLabView: React.FC<ErrorLabViewProps> = ({
     setError(null);
     setActiveBlindSpot(null);
     const req = { algorithm: activeAlgo.key, number: sourceNumber.trim() };
-    const t0 = performance.now();
     try {
       const res = await api.runExhaustiveExperiment(req);
       setExhaustiveRes(res);
       onExperimentSaved?.();
-      onExecution({
-        operation: "exhaustive",
-        algorithm: activeAlgo.key,
-        method: "POST",
-        endpoint: "/api/v1/experiments/exhaustive",
-        status: 200,
-        latencyMs: Math.round((performance.now() - t0) * 10) / 10,
-        requestPayload: req,
-        responsePayload: res,
-      });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Exhaustive scan failed");
     } finally {

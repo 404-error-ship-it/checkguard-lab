@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Award, Database, Gauge } from "lucide-react";
-import { AlgorithmInfo, ErrorTypeInfo, ExecutionEvent } from "@/api/client";
+import { AlgorithmInfo, ErrorTypeInfo } from "@/api/client";
 import { MetricsBenchmarkView } from "@/components/MetricsBenchmarkView";
 import { RecommendationView } from "@/components/RecommendationView";
 import { AnalyticsView } from "@/components/AnalyticsView";
@@ -13,7 +13,6 @@ interface BenchmarkAdvisorViewProps {
   onSelectAlgorithm: (key: string) => void;
   refreshToken: number;
   onExperimentSaved: () => void;
-  onExecution: (event: Omit<ExecutionEvent, "id" | "timestamp">) => void;
 }
 
 type SubView = "benchmark" | "recommender" | "history";
@@ -31,7 +30,6 @@ export const BenchmarkAdvisorView: React.FC<BenchmarkAdvisorViewProps> = ({
   onSelectAlgorithm,
   refreshToken,
   onExperimentSaved,
-  onExecution,
 }) => {
   const [subView, setSubView] = useState<SubView>("benchmark");
 
@@ -74,15 +72,11 @@ export const BenchmarkAdvisorView: React.FC<BenchmarkAdvisorViewProps> = ({
           onSelectAlgorithm={onSelectAlgorithm}
           refreshToken={refreshToken}
           onExperimentSaved={onExperimentSaved}
-          onExecution={onExecution}
         />
       )}
 
       {subView === "recommender" && (
-        <RecommendationView
-          onExperimentSaved={onExperimentSaved}
-          onExecution={onExecution}
-        />
+        <RecommendationView onExperimentSaved={onExperimentSaved} />
       )}
 
       {subView === "history" && (
