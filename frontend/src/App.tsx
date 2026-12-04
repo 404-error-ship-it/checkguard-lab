@@ -17,6 +17,7 @@ import { SimulatorView } from "@/components/SimulatorView";
 import { MetricsBenchmarkView } from "@/components/MetricsBenchmarkView";
 import { RecommendationView } from "@/components/RecommendationView";
 import { AnalyticsView } from "@/components/AnalyticsView";
+import GradientASCII from "@/components/GradientASCII";
 
 type LabTab = "inspector" | "simulator" | "benchmark" | "recommend" | "analytics";
 
@@ -93,9 +94,25 @@ export function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F6F5F1] text-[#14171A]">
+    <div className="relative min-h-screen bg-[#F6F5F1] text-[#14171A]">
+      <div className="pointer-events-none fixed inset-0 z-0" aria-hidden="true">
+        <GradientASCII
+          colors={["#1d4ed8", "#60a5fa", "#0f766e", "#dbeafe"]}
+          shape="horizon"
+          characters=" =+xX0S8#@"
+          cellSize={18}
+          density={0.65}
+          glyphOpacity={0.34}
+          gradientOpacity={0.38}
+          glow={0.05}
+          grain={0.04}
+          speed={0.6}
+          lightMode={true}
+        />
+      </div>
+
       {/* Instrument Header */}
-      <header className="sticky top-0 z-20 border-b border-[#DCDAD1] bg-white">
+      <header className="sticky top-0 z-20 border-b border-[#DCDAD1] bg-white/90 backdrop-blur-sm">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
           <div className="flex flex-wrap items-center justify-between gap-3 py-3">
             <div className="flex items-center gap-3">
@@ -152,7 +169,7 @@ export function App() {
       </header>
 
       {/* Main Bench */}
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+      <main className="relative z-10 mx-auto max-w-7xl px-4 py-6 sm:px-6">
         {bootLoading ? (
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12" aria-busy="true">
             <div className="h-72 animate-pulse rounded-lg border border-[#DCDAD1] bg-white lg:col-span-5" />
