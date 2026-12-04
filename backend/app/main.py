@@ -9,6 +9,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.metrics_routes import router as metrics_router
+from app.api.pattern_routes import router as pattern_router
 from app.api.recommendation_routes import router as recommendation_router
 from app.api.routes import router as api_router
 from app.config import get_settings
@@ -75,6 +76,7 @@ def create_app() -> FastAPI:
     application.include_router(api_router, prefix=settings.api_prefix)
     application.include_router(recommendation_router, prefix=settings.api_prefix)
     application.include_router(metrics_router, prefix=settings.api_prefix)
+    application.include_router(pattern_router, prefix=settings.api_prefix)
 
     return application
 

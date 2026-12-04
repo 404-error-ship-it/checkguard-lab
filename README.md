@@ -15,9 +15,9 @@ An interactive laboratory and reproducible benchmarking platform for studying ho
 - `validators/` — Input validation facade (`validator.py`) distinguishing format checks, length checks (`length_check`), and check-digit mismatches (`check_digit`).
 - `generators/` — Isolated `random.Random(seed)` synthetic valid identifier generator (`number_generator.py`) that never touches global RNG state.
 - `simulator/` — 5-error-type simulation engine (`single_substitution`, `double_substitution`, `adjacent_transposition`, `missing_digit`, `extra_digit`) evaluated strictly through `NumberValidator`, with explicit no-op skipping for identical-digit swaps.
-- `analytics/` — Zero-division-safe metrics (`statistics.py`), seeded bulk & exhaustive enumeration runners (`bulk_runner.py`), and JSON/CSV export (`report_generator.py`).
+- `analytics/` — Zero-division-safe metrics (`statistics.py`), seeded bulk & exhaustive enumeration runners (`bulk_runner.py`), Smart Error Pattern Analyzer (`pattern_analyzer.py`), and JSON/CSV export (`report_generator.py`).
 - `database/` — SQLAlchemy + SQLite persistence (`database.py`, `models.py`, `repository.py`) storing only experiment metadata, aggregate statistics, and reports—**never raw user-entered numbers**.
-- `api/` — Thin FastAPI routes (`routes.py`) and Pydantic schemas (`schemas.py`) with OpenAPI examples.
+- `api/` — Thin FastAPI routes (`routes.py`, `pattern_routes.py`, `recommendation_routes.py`, `metrics_routes.py`) and Pydantic schemas (`schemas.py`) with OpenAPI examples.
 
 ### Frontend (`frontend/`)
 - React + TypeScript + Vite + Tailwind CSS + shadcn/ui-style components + Chart.js (`react-chartjs-2`).
@@ -70,6 +70,29 @@ This repository includes [vercel.json](vercel.json) configured with **Vercel Ser
 cd /path/to/project
 backend/.venv/bin/python scripts/demo_e2e.py
 ```
+
+---
+
+## Smart Error Pattern Analyzer
+
+Evaluates simulated or persisted experiment results across five core human transcription error categories (`single_substitution`, `double_substitution`, `adjacent_transposition`, `missing_digit`, `extra_digit`), computes detection vs. missed-error metrics in the backend, compares **Luhn** against **EAN-13** per category, and generates deterministic rule-based insights without external AI APIs.
+
+### API Endpoints
+
+- **`GET /api/v1/patterns/summary?limit=50`**
+  Aggregates stored experiments from SQLite, returning per-category counts (`total_tested`, `errors_detected`, `errors_passed`, `detection_percentage`, `missed_percentage`), Luhn vs. EAN-13 head-to-head comparison (`winner`, `delta_pct`), overall winner, and rule-based `insights`. Returns `status: "empty"` safely when no runs exist.
+
+- **`POST /api/v1/patterns/analyze`**
+  Runs deterministic head-to-head simulations across `["luhn", "ean13"]` via `ExperimentEngine` (or analyzes supplied `outcomes`) and returns the full pattern report:
+  ```json
+  {
+    "algorithms": ["luhn", "ean13"],
+    "sample_count": 200,
+    "number_length": 13,
+    "seed": 42,
+    "persist": true
+  }
+  ```
 
 ---
 

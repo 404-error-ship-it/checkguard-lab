@@ -348,6 +348,49 @@ export interface ExecutionEvent {
   responsePayload: unknown;
 }
 
+export interface CategoryMetric {
+  total_tested: number;
+  errors_detected: number;
+  errors_passed: number;
+  skipped_noop: number;
+  detection_percentage: number;
+  missed_percentage: number;
+}
+
+export interface CombinedCategoryStat extends CategoryMetric {
+  error_type: string;
+  label: string;
+}
+
+export interface AlgorithmCategoryComparison {
+  error_type: string;
+  label: string;
+  luhn: CategoryMetric | null;
+  ean13: CategoryMetric | null;
+  winner: "luhn" | "ean13" | "tie" | null;
+  delta_pct: number;
+}
+
+export interface SmartInsight {
+  kind: "strength" | "weakness" | "comparison" | "recommendation";
+  title: string;
+  detail: string;
+  metric_label: string;
+}
+
+export interface PatternAnalysisResponse {
+  status: "ready" | "empty";
+  source: string;
+  experiments_analyzed: number;
+  experiment_ids: string[];
+  algorithms_compared: string[];
+  categories: CombinedCategoryStat[];
+  algorithm_comparison: AlgorithmCategoryComparison[];
+  overall_by_algorithm: Record<string, CategoryMetric>;
+  overall_winner: "luhn" | "ean13" | "tie" | null;
+  insights: SmartInsight[];
+}
+
 export interface MetricsSummaryResponse {
   total_experiments: number;
   algorithm_filter: string | null;
@@ -415,6 +458,49 @@ export interface ExecutionEvent {
   timestamp: string;
   requestPayload: unknown;
   responsePayload: unknown;
+}
+
+export interface CategoryMetric {
+  total_tested: number;
+  errors_detected: number;
+  errors_passed: number;
+  skipped_noop: number;
+  detection_percentage: number;
+  missed_percentage: number;
+}
+
+export interface CombinedCategoryStat extends CategoryMetric {
+  error_type: string;
+  label: string;
+}
+
+export interface AlgorithmCategoryComparison {
+  error_type: string;
+  label: string;
+  luhn: CategoryMetric | null;
+  ean13: CategoryMetric | null;
+  winner: "luhn" | "ean13" | "tie" | null;
+  delta_pct: number;
+}
+
+export interface SmartInsight {
+  kind: "strength" | "weakness" | "comparison" | "recommendation";
+  title: string;
+  detail: string;
+  metric_label: string;
+}
+
+export interface PatternAnalysisResponse {
+  status: "ready" | "empty";
+  source: string;
+  experiments_analyzed: number;
+  experiment_ids: string[];
+  algorithms_compared: string[];
+  categories: CombinedCategoryStat[];
+  algorithm_comparison: AlgorithmCategoryComparison[];
+  overall_by_algorithm: Record<string, CategoryMetric>;
+  overall_winner: "luhn" | "ean13" | "tie" | null;
+  insights: SmartInsight[];
 }
 
 const API_BASE =
@@ -546,4 +632,18 @@ export const api = {
         algorithm || "luhn"
       )}`
     ),
+  getPatternSummary: (limit = 50) =>
+    apiRequest<PatternAnalysisResponse>(`/patterns/summary?limit=${limit}`),
+  analyzePatterns: (payload: {
+    algorithms?: string[];
+    sample_count: number;
+    number_length?: number;
+    error_categories?: string[];
+    seed: number;
+    persist?: boolean;
+  }) =>
+    apiRequest<PatternAnalysisResponse>("/patterns/analyze", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
 };
