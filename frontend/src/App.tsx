@@ -119,7 +119,7 @@ export function App() {
       : "metrics";
 
   return (
-    <div className="relative min-h-screen bg-[#0B0E14] text-[#F1F5F9]">
+    <div className="relative min-h-screen overflow-x-hidden bg-[#0B0E14] text-[#F1F5F9]">
       {/* Subtle Interactive ASCII Horizon Canvas */}
       <div className="pointer-events-none fixed inset-0 z-0" aria-hidden="true">
         <GradientASCII
@@ -141,10 +141,10 @@ export function App() {
       <header className="sticky top-0 z-20 border-b border-[#1D2534] bg-[#0B0E14]/92 backdrop-blur-sm">
         <div className="mx-auto max-w-[1440px] px-4 sm:px-6">
           <div className="flex flex-wrap items-center justify-between gap-3 py-3">
-            <div className="flex items-center gap-3">
+            <div className="flex min-w-0 items-center gap-3">
               <BarcodeMark />
-              <div>
-                <h1 className="text-[16px] font-bold tracking-[-0.02em] text-[#F8FAFC] sm:text-[18px]">
+              <div className="min-w-0">
+                <h1 className="truncate text-[16px] font-bold tracking-[-0.02em] text-[#F8FAFC] sm:text-[18px]">
                   CheckGuard — Check-Digit Workbench
                 </h1>
                 <p className="text-xs text-[#94A3B8]">
@@ -214,7 +214,7 @@ export function App() {
         ) : (
           <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
             {/* Left Primary Workspace */}
-            <div className="xl:col-span-7">
+            <div className="min-w-0 xl:col-span-7">
               {activeTab === "verify" && (
                 <VerifyProcessView
                   algorithms={algorithms}
@@ -253,7 +253,7 @@ export function App() {
             </div>
 
             {/* Right Persistent Backend Execution Slot */}
-            <div className="xl:sticky xl:top-[7.25rem] xl:col-span-5">
+            <div className="min-w-0 xl:sticky xl:top-[7.25rem] xl:col-span-5">
               <BackendCodeSlot
                 execution={lastExecution}
                 operation={defaultOperation}

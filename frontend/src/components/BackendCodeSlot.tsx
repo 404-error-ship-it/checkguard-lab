@@ -157,8 +157,8 @@ export const BackendCodeSlot: React.FC<BackendCodeSlotProps> = ({
       className="flex flex-col overflow-hidden rounded-xl border border-[#222B3B] bg-[#111622]"
     >
       {/* Top Slot Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1D2534] bg-[#0D111A] px-4 py-3">
-        <div className="flex items-center gap-2.5 min-w-0">
+      <div className="flex items-center justify-between gap-2 border-b border-[#1D2534] bg-[#0D111A] px-4 py-3">
+        <div className="flex min-w-0 flex-1 items-center gap-2.5">
           <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#253248] bg-[#161F30] text-[#60A5FA]">
             <Terminal className="h-3.5 w-3.5" />
           </div>
@@ -172,7 +172,7 @@ export const BackendCodeSlot: React.FC<BackendCodeSlotProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1.5">
           {execution && (
             <Badge
               variant={execution.status >= 400 ? "destructive" : "success"}
