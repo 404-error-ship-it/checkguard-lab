@@ -1,11 +1,18 @@
 import React, { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { Bar } from "react-chartjs-2";
-import { AlertTriangle, ChevronDown, Download, Info } from "lucide-react";
+import {
+  AlertTriangle,
+  BarChart3,
+  Download,
+  Gauge,
+  Info,
+  Play,
+  RefreshCw,
+} from "lucide-react";
 import {
   AlgorithmInfo,
   BulkExperimentResponse,
   ErrorTypeInfo,
-  ExperimentSummaryItem,
   MetricsAnalyzeResponse,
   MetricsSummaryResponse,
   api,
@@ -44,6 +51,8 @@ export const MetricsBenchmarkView: React.FC<MetricsBenchmarkViewProps> = ({
   const activeAlgo = algorithms.find((a) => a.key === selectedAlgorithm) || algorithms[0];
   const algoId = useId();
   const sampleId = useId();
+  const lenId = useId();
+  const seedId = useId();
 
   const [labMode, setLabMode] = useState<"metrics" | "bulk">("metrics");
   const [sampleSize, setSampleSize] = useState(200);
@@ -65,7 +74,6 @@ export const MetricsBenchmarkView: React.FC<MetricsBenchmarkViewProps> = ({
   const [metricsRes, setMetricsRes] = useState<MetricsAnalyzeResponse | null>(null);
   const [bulkRes, setBulkRes] = useState<BulkExperimentResponse | null>(null);
   const [summary, setSummary] = useState<MetricsSummaryResponse | null>(null);
-  const [experiments, setExperiments] = useState<ExperimentSummaryItem[]>([]);
 
   const labelMap = useMemo(
     () =>
@@ -76,19 +84,17 @@ export const MetricsBenchmarkView: React.FC<MetricsBenchmarkViewProps> = ({
     [errorTypes]
   );
 
-  const loadHistory = useCallback(async () => {
+  const loadSummary = useCallback(async () => {
     try {
-      const [s, exps] = await Promise.all([api.getMetricsSummary(), api.listExperiments(15)]);
-      setSummary(s);
-      setExperiments(exps.experiments);
+      setSummary(await api.getMetricsSummary());
     } catch {
-      // ignore initial history load failures
+      // silent initial summary load failure
     }
   }, []);
 
   useEffect(() => {
-    loadHistory();
-  }, [loadHistory, refreshToken]);
+    loadSummary();
+  }, [loadSummary, refreshToken]);
 
   const handleAlgoChange = (key: string) => {
     onSelectAlgorithm(key);
@@ -111,6 +117,7 @@ export const MetricsBenchmarkView: React.FC<MetricsBenchmarkViewProps> = ({
     e.preventDefault();
     if (!activeAlgo || exceedsLimit) return;
     if (labMode === "bulk" && bulkErrorTypes.length === 0) return;
+
     setLoading(true);
     setError(null);
     try {
@@ -124,6 +131,10 @@ export const MetricsBenchmarkView: React.FC<MetricsBenchmarkViewProps> = ({
           persist,
         });
         setMetricsRes(res);
+        if (persist) {
+          onExperimentSaved?.();
+          await loadSummary();
+        }
       } else {
         const res = await api.runBulkExperiment({
           algorithm: activeAlgo.key,
@@ -133,11 +144,11 @@ export const MetricsBenchmarkView: React.FC<MetricsBenchmarkViewProps> = ({
           seed,
         });
         setBulkRes(res);
+        onExperimentSaved?.();
+        await loadSummary();
       }
-      onExperimentSaved?.();
-      await loadHistory();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Benchmark failed");
+      setError(err instanceof Error ? err.message : "Benchmark execution failed");
     } finally {
       setLoading(false);
     }
@@ -151,16 +162,16 @@ export const MetricsBenchmarkView: React.FC<MetricsBenchmarkViewProps> = ({
       ),
       datasets: [
         {
-          label: "Detected %",
+          label: "Detected (%)",
           data: metricsRes.per_category_analysis.map((c) => c.detection_percentage),
           backgroundColor: CHART_COLORS.teal,
-          borderRadius: 4,
+          borderRadius: 3,
         },
         {
-          label: "Undetected %",
+          label: "Undetected (%)",
           data: metricsRes.per_category_analysis.map((c) => c.undetected_error_percentage),
           backgroundColor: CHART_COLORS.crimson,
-          borderRadius: 4,
+          borderRadius: 3,
         },
       ],
     };
@@ -172,28 +183,28 @@ export const MetricsBenchmarkView: React.FC<MetricsBenchmarkViewProps> = ({
       labels: bulkRes.per_error_type.map((r) => formatErrorTypeLabel(r.error_type, labelMap)),
       datasets: [
         {
-          label: "Check-Digit %",
+          label: "Check-Digit Caught (%)",
           data: bulkRes.per_error_type.map((r) =>
             Number((r.check_digit_detection_rate * 100).toFixed(2))
           ),
           backgroundColor: CHART_COLORS.teal,
-          borderRadius: 4,
+          borderRadius: 3,
         },
         {
-          label: "Length-Check %",
+          label: "Length-Check Caught (%)",
           data: bulkRes.per_error_type.map((r) =>
             Number((r.length_check_detection_rate * 100).toFixed(2))
           ),
           backgroundColor: CHART_COLORS.amber,
-          borderRadius: 4,
+          borderRadius: 3,
         },
         {
-          label: "Undetected %",
+          label: "Undetected (%)",
           data: bulkRes.per_error_type.map((r) =>
             Number(((1 - r.detection_rate) * 100).toFixed(2))
           ),
           backgroundColor: CHART_COLORS.crimson,
-          borderRadius: 4,
+          borderRadius: 3,
         },
       ],
     };
@@ -203,95 +214,82 @@ export const MetricsBenchmarkView: React.FC<MetricsBenchmarkViewProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Simple Top Controls */}
-      <form
-        onSubmit={handleRun}
-        className="rounded-xl border border-neutral-200 bg-white p-5 space-y-4"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="inline-flex rounded-lg bg-neutral-100 p-0.5">
-            <button
-              type="button"
-              onClick={() => setLabMode("metrics")}
-              className={`rounded-md px-3 py-1 text-xs font-medium transition-colors ${
-                labMode === "metrics"
-                  ? "bg-white text-neutral-900 shadow-sm"
-                  : "text-neutral-600 hover:text-neutral-900"
-              }`}
-            >
-              Confidence Metrics
-            </button>
-            <button
-              type="button"
-              onClick={() => setLabMode("bulk")}
-              className={`rounded-md px-3 py-1 text-xs font-medium transition-colors ${
-                labMode === "bulk"
-                  ? "bg-white text-neutral-900 shadow-sm"
-                  : "text-neutral-600 hover:text-neutral-900"
-              }`}
-            >
-              Bulk Report (CSV/JSON)
-            </button>
-          </div>
-          <span className="font-mono text-[11px] tabular-nums text-neutral-400">
-            {totalTrials.toLocaleString()} trials
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_140px_auto]">
-          <div>
-            <label htmlFor={algoId} className="sr-only">
-              Algorithm
-            </label>
-            <Select
-              id={algoId}
-              value={activeAlgo?.key || ""}
-              onChange={(e) => handleAlgoChange(e.target.value)}
-            >
-              {algorithms.map((a) => (
-                <option key={a.key} value={a.key}>
-                  {a.name}
-                </option>
-              ))}
-            </Select>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        {/* Control Rail */}
+        <section className="rounded-lg border border-[#DCDAD1] bg-white lg:col-span-4">
+          <div className="border-b border-[#ECEAE3] px-5 py-4">
+            <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-[#14171A]">
+              Statistical Benchmark Controls
+            </h2>
+            <p className="mt-0.5 text-xs text-[#525860]">
+              Measure detection, FAR/FRR, timing, and 95% Wilson CIs under seeded simulations.
+            </p>
           </div>
 
-          <div>
-            <label htmlFor={sampleId} className="sr-only">
-              Sample size
-            </label>
-            <Input
-              id={sampleId}
-              type="number"
-              min={1}
-              max={10000}
-              value={sampleSize}
-              onChange={(e) => setSampleSize(Math.max(1, Number(e.target.value) || 1))}
-              className="font-mono"
-              placeholder="Samples"
-            />
-          </div>
+          <form onSubmit={handleRun} className="space-y-4 p-5">
+            <div className="grid grid-cols-2 rounded-md border border-[#DCDAD1] bg-[#EEEDE7] p-0.5">
+              <button
+                type="button"
+                onClick={() => setLabMode("metrics")}
+                className={`rounded-[5px] px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                  labMode === "metrics"
+                    ? "bg-white text-[#14171A] shadow-sm"
+                    : "text-[#525860] hover:text-[#14171A]"
+                }`}
+              >
+                Confidence Metrics
+              </button>
+              <button
+                type="button"
+                onClick={() => setLabMode("bulk")}
+                className={`rounded-[5px] px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                  labMode === "bulk"
+                    ? "bg-white text-[#14171A] shadow-sm"
+                    : "text-[#525860] hover:text-[#14171A]"
+                }`}
+              >
+                Bulk Export Run
+              </button>
+            </div>
 
-          <Button
-            type="submit"
-            disabled={loading || exceedsLimit || (labMode === "bulk" && bulkErrorTypes.length === 0)}
-          >
-            {loading ? "Running..." : labMode === "metrics" ? "Run Analysis" : "Run Benchmark"}
-          </Button>
-        </div>
+            <div className="space-y-1.5">
+              <label htmlFor={algoId} className="block text-xs font-medium text-[#3D4249]">
+                Algorithm
+              </label>
+              <Select
+                id={algoId}
+                value={activeAlgo?.key || ""}
+                onChange={(e) => handleAlgoChange(e.target.value)}
+              >
+                {algorithms.map((a) => (
+                  <option key={a.key} value={a.key}>
+                    {a.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
 
-        {/* Progressive Disclosure for Advanced Options */}
-        <details className="group border-t border-neutral-100 pt-3">
-          <summary className="flex cursor-pointer list-none items-center gap-1.5 text-xs font-medium text-neutral-500 hover:text-neutral-900">
-            <ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180" />
-            Advanced options (length, seed, error categories)
-          </summary>
-
-          <div className="mt-3 space-y-3">
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              <div className="space-y-1">
-                <span className="text-[11px] text-neutral-500">Length</span>
+            <div className="grid grid-cols-3 gap-2.5">
+              <div className="space-y-1.5">
+                <label htmlFor={sampleId} className="block text-xs font-medium text-[#3D4249]">
+                  Samples
+                </label>
                 <Input
+                  id={sampleId}
+                  type="number"
+                  min={1}
+                  max={10000}
+                  value={sampleSize}
+                  onChange={(e) => setSampleSize(Math.max(1, Number(e.target.value) || 1))}
+                  className="font-mono"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label htmlFor={lenId} className="block text-xs font-medium text-[#3D4249]">
+                  Length
+                </label>
+                <Input
+                  id={lenId}
                   type="number"
                   min={activeAlgo?.min_length ?? 2}
                   max={activeAlgo?.max_length ?? 64}
@@ -301,309 +299,518 @@ export const MetricsBenchmarkView: React.FC<MetricsBenchmarkViewProps> = ({
                   className="font-mono"
                 />
               </div>
-              <div className="space-y-1">
-                <span className="text-[11px] text-neutral-500">Seed</span>
-                <Input
-                  type="number"
-                  min={0}
-                  value={seed}
-                  onChange={(e) => setSeed(Math.max(0, Number(e.target.value) || 0))}
-                  className="font-mono"
-                />
-              </div>
-              {labMode === "metrics" && (
-                <label className="flex cursor-pointer items-end gap-2 pb-2 text-xs text-neutral-600">
-                  <input
-                    type="checkbox"
-                    checked={persist}
-                    onChange={(e) => setPersist(e.target.checked)}
-                    className="h-3.5 w-3.5 rounded border-neutral-300"
-                  />
-                  Save to history
+              <div className="space-y-1.5">
+                <label htmlFor={seedId} className="block text-xs font-medium text-[#3D4249]">
+                  Seed
                 </label>
-              )}
+                <div className="flex gap-1">
+                  <Input
+                    id={seedId}
+                    type="number"
+                    min={0}
+                    value={seed}
+                    onChange={(e) => setSeed(Math.max(0, Number(e.target.value) || 0))}
+                    className="font-mono"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setSeed(Math.floor(Math.random() * 100000))}
+                    aria-label="Randomize seed"
+                    className="h-9 px-2"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              </div>
             </div>
 
-            <div className="flex flex-wrap gap-2">
-              {categoryChoices.map((cat) => {
-                const checked = activeSelection.includes(cat.key);
-                return (
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-[#3D4249]">
+                  Error Categories ({activeSelection.length}/{categoryChoices.length})
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const all = categoryChoices.map((c) => c.key);
+                    if (labMode === "metrics") setMetricCategories(all);
+                    else setBulkErrorTypes(all);
+                  }}
+                  className="text-[11px] font-medium text-[#1D4ED8] hover:underline"
+                >
+                  Select all
+                </button>
+              </div>
+              <div className="divide-y divide-[#ECEAE3] rounded-md border border-[#DCDAD1] bg-[#F6F5F1]">
+                {categoryChoices.map((cat) => (
                   <label
                     key={cat.key}
-                    className={`flex cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs ${
-                      checked
-                        ? "border-neutral-900 bg-neutral-900 text-white"
-                        : "border-neutral-200 bg-white text-neutral-700"
-                    }`}
+                    className="flex cursor-pointer items-center gap-2.5 px-3 py-1.5 text-xs hover:bg-white"
                   >
                     <input
                       type="checkbox"
-                      checked={checked}
+                      checked={activeSelection.includes(cat.key)}
                       onChange={() => toggleItem(cat.key)}
-                      className="sr-only"
+                      className="h-3.5 w-3.5 rounded border-[#C8C5BA] text-[#1D4ED8]"
                     />
-                    {cat.label}
+                    <span className="font-medium text-[#14171A]">{cat.label}</span>
                   </label>
-                );
-              })}
-            </div>
-          </div>
-        </details>
-
-        {error && (
-          <p role="alert" className="text-xs text-rose-600">
-            {error}
-          </p>
-        )}
-      </form>
-
-      {/* Metrics Results */}
-      {labMode === "metrics" && metricsRes && (
-        <div className="rounded-xl border border-neutral-200 bg-white p-5 space-y-5">
-          <div className="grid grid-cols-3 divide-x divide-neutral-200 border-b border-neutral-100 pb-4">
-            <div className="pr-4">
-              <div className="text-xs text-neutral-500">Detection Rate</div>
-              <div className="mt-0.5 font-mono text-2xl font-semibold tabular-nums text-emerald-700">
-                {metricsRes.detection_rate_pct.toFixed(1)}%
-              </div>
-              <div className="font-mono text-[11px] tabular-nums text-neutral-400">
-                95% CI [{metricsRes.overall_confidence_interval.ci_low_pct.toFixed(1)}%,{" "}
-                {metricsRes.overall_confidence_interval.ci_high_pct.toFixed(1)}%]
-              </div>
-            </div>
-            <div className="px-4">
-              <div className="text-xs text-neutral-500">False Acceptance</div>
-              <div className="mt-0.5 font-mono text-2xl font-semibold tabular-nums text-rose-700">
-                {metricsRes.false_acceptance_rate_pct.toFixed(1)}%
-              </div>
-              <div className="font-mono text-[11px] tabular-nums text-neutral-400">
-                {metricsRes.total_errors_undetected} of {metricsRes.total_errors_introduced} missed
-              </div>
-            </div>
-            <div className="pl-4">
-              <div className="text-xs text-neutral-500">False Rejection</div>
-              <div className="mt-0.5 font-mono text-2xl font-semibold tabular-nums text-neutral-900">
-                {metricsRes.false_rejection_rate_pct.toFixed(1)}%
-              </div>
-              <div className="font-mono text-[11px] tabular-nums text-neutral-400">
-                {metricsRes.execution_time_ms.toFixed(0)} ms total
-              </div>
-            </div>
-          </div>
-
-          {metricsRes.warnings.length > 0 && (
-            <div className="flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2.5 text-xs text-amber-800">
-              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-              <span>{metricsRes.warnings[0]}</span>
-            </div>
-          )}
-
-          {metricsChart && (
-            <div className="h-56 w-full">
-              <Bar
-                data={metricsChart}
-                options={{
-                  responsive: true,
-                  maintainAspectRatio: false,
-                  scales: {
-                    x: { stacked: true },
-                    y: { stacked: true, min: 0, max: 100, ticks: { callback: (v) => `${v}%` } },
-                  },
-                }}
-              />
-            </div>
-          )}
-
-          <div className="overflow-x-auto rounded-lg border border-neutral-200">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-neutral-200 bg-neutral-50 text-[11px] font-medium text-neutral-500">
-                <tr>
-                  <th className="px-3 py-2">Category</th>
-                  <th className="px-3 py-2 text-right">Tested</th>
-                  <th className="px-3 py-2 text-right">Detected</th>
-                  <th className="px-3 py-2 text-right">95% Wilson CI</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-neutral-100 font-mono tabular-nums">
-                {metricsRes.per_category_analysis.map((cat) => (
-                  <tr key={cat.error_category}>
-                    <td className="px-3 py-2 font-sans text-neutral-800">
-                      {formatErrorTypeLabel(cat.error_category, labelMap)}
-                    </td>
-                    <td className="px-3 py-2 text-right text-neutral-500">
-                      {cat.effective_cases_tested}
-                    </td>
-                    <td className="px-3 py-2 text-right font-semibold text-emerald-700">
-                      {cat.detection_percentage.toFixed(1)}%
-                    </td>
-                    <td className="px-3 py-2 text-right text-neutral-500">
-                      [{cat.confidence_interval.ci_low_pct.toFixed(1)}%,{" "}
-                      {cat.confidence_interval.ci_high_pct.toFixed(1)}%]
-                    </td>
-                  </tr>
                 ))}
-              </tbody>
-            </table>
-          </div>
+              </div>
+            </div>
 
-          <p className="flex items-start gap-1.5 text-[11px] text-neutral-400">
-            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            <span>{metricsRes.disclaimer}</span>
-          </p>
+            {labMode === "metrics" && (
+              <label className="flex cursor-pointer items-center gap-2 text-xs text-[#3D4249]">
+                <input
+                  type="checkbox"
+                  checked={persist}
+                  onChange={(e) => setPersist(e.target.checked)}
+                  className="h-3.5 w-3.5 rounded border-[#C8C5BA] text-[#1D4ED8]"
+                />
+                Persist run to experiment ledger
+              </label>
+            )}
+
+            <div className="flex items-center justify-between rounded-md border border-[#DCDAD1] bg-[#F6F5F1] px-3 py-2 text-xs">
+              <span className="text-[#525860]">Planned Trials</span>
+              <span
+                className={`font-mono font-semibold tabular-nums ${
+                  exceedsLimit ? "text-[#B91C1C]" : "text-[#14171A]"
+                }`}
+              >
+                {totalTrials.toLocaleString()} / 50,000 max
+              </span>
+            </div>
+
+            {error && (
+              <div
+                role="alert"
+                className="rounded-md border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-xs text-[#B91C1C]"
+              >
+                {error}
+              </div>
+            )}
+
+            <Button
+              type="submit"
+              disabled={loading || exceedsLimit || (labMode === "bulk" && bulkErrorTypes.length === 0)}
+              className="w-full"
+            >
+              <Play className="h-4 w-4" />
+              {loading
+                ? "Running Simulation..."
+                : labMode === "metrics"
+                ? "Run Confidence Analysis"
+                : "Run Bulk Benchmark"}
+            </Button>
+          </form>
+        </section>
+
+        {/* Results Column */}
+        <div className="lg:col-span-8">
+          {labMode === "metrics" && metricsRes ? (
+            <section className="rounded-lg border border-[#DCDAD1] bg-white">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#ECEAE3] px-5 py-4">
+                <div>
+                  <h2 className="text-[15px] font-semibold text-[#14171A]">
+                    {metricsRes.algorithm.toUpperCase()} v{metricsRes.algorithm_version} — Confidence
+                    Report
+                  </h2>
+                  <p className="mt-0.5 font-mono text-[11px] tabular-nums text-[#525860]">
+                    n={metricsRes.sample_size} · {metricsRes.total_errors_introduced} errors ·{" "}
+                    {metricsRes.execution_time_ms.toFixed(2)} ms total ·{" "}
+                    {metricsRes.avg_validation_time_ms.toFixed(4)} ms/validate
+                  </p>
+                </div>
+                <Badge variant="outline" className="font-mono">
+                  {metricsRes.overall_confidence_interval.method}
+                </Badge>
+              </div>
+
+              <div className="space-y-5 p-5">
+                {/* Single Hairline-Divided Metric Strip */}
+                <div className="grid grid-cols-2 divide-y divide-[#DCDAD1] rounded-lg border border-[#DCDAD1] bg-[#F6F5F1] sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+                  <div className="p-3.5">
+                    <div className="text-[11px] font-medium text-[#525860]">Detection Rate</div>
+                    <div className="mt-1 font-mono text-xl font-bold tabular-nums text-[#0F766E]">
+                      {metricsRes.detection_rate_pct.toFixed(2)}%
+                    </div>
+                    <div className="mt-0.5 font-mono text-[10px] tabular-nums text-[#525860]">
+                      CI [{metricsRes.overall_confidence_interval.ci_low_pct.toFixed(1)}%,{" "}
+                      {metricsRes.overall_confidence_interval.ci_high_pct.toFixed(1)}%]
+                    </div>
+                  </div>
+                  <div className="p-3.5">
+                    <div className="text-[11px] font-medium text-[#525860]">Undetected Rate</div>
+                    <div className="mt-1 font-mono text-xl font-bold tabular-nums text-[#B91C1C]">
+                      {metricsRes.undetected_error_rate_pct.toFixed(2)}%
+                    </div>
+                    <div className="mt-0.5 font-mono text-[10px] tabular-nums text-[#525860]">
+                      {metricsRes.total_errors_undetected} missed
+                    </div>
+                  </div>
+                  <div className="p-3.5">
+                    <div className="text-[11px] font-medium text-[#525860]">False Acceptance</div>
+                    <div className="mt-1 font-mono text-xl font-bold tabular-nums text-[#B45309]">
+                      {metricsRes.false_acceptance_rate_pct.toFixed(2)}%
+                    </div>
+                    <div className="mt-0.5 font-mono text-[10px] text-[#525860]">
+                      Altered accepted
+                    </div>
+                  </div>
+                  <div className="p-3.5">
+                    <div className="text-[11px] font-medium text-[#525860]">False Rejection</div>
+                    <div className="mt-1 font-mono text-xl font-bold tabular-nums text-[#14171A]">
+                      {metricsRes.false_rejection_rate_pct.toFixed(2)}%
+                    </div>
+                    <div className="mt-0.5 font-mono text-[10px] text-[#525860]">
+                      {metricsRes.total_valid_original_numbers} valid tested
+                    </div>
+                  </div>
+                </div>
+
+                {metricsRes.warnings.length > 0 && (
+                  <div className="rounded-md border border-[#FDE68A] bg-[#FFFBEB] p-3 text-xs text-[#92400E]">
+                    <div className="mb-1 flex items-center gap-1.5 font-semibold text-[#B45309]">
+                      <AlertTriangle className="h-3.5 w-3.5" />
+                      Statistical Warnings
+                    </div>
+                    <ul className="list-disc space-y-1 pl-4">
+                      {metricsRes.warnings.map((w, i) => (
+                        <li key={i}>{w}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {metricsChart && (
+                  <div className="h-64 w-full rounded-lg border border-[#DCDAD1] bg-white p-3">
+                    <Bar
+                      data={metricsChart}
+                      options={{
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                          x: { stacked: true },
+                          y: {
+                            stacked: true,
+                            min: 0,
+                            max: 100,
+                            ticks: { callback: (v) => `${v}%` },
+                          },
+                        },
+                      }}
+                    />
+                  </div>
+                )}
+
+                <div className="overflow-x-auto rounded-lg border border-[#DCDAD1]">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-[#DCDAD1] bg-[#F6F5F1] text-[11px] font-semibold text-[#525860]">
+                      <tr>
+                        <th className="px-3 py-2">Category</th>
+                        <th className="px-3 py-2 text-right">Effective</th>
+                        <th className="px-3 py-2 text-right">Detected %</th>
+                        <th className="px-3 py-2 text-right">Undetected %</th>
+                        <th className="px-3 py-2 text-right">95% Wilson CI</th>
+                        <th className="px-3 py-2 text-right">Sample</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#ECEAE3] font-mono tabular-nums">
+                      {metricsRes.per_category_analysis.map((cat) => (
+                        <tr key={cat.error_category} className="hover:bg-[#F6F5F1]/60">
+                          <td className="px-3 py-2 font-sans font-medium text-[#14171A]">
+                            {formatErrorTypeLabel(cat.error_category, labelMap)}
+                          </td>
+                          <td className="px-3 py-2 text-right text-[#3D4249]">
+                            {cat.effective_cases_tested}
+                          </td>
+                          <td className="px-3 py-2 text-right font-semibold text-[#0F766E]">
+                            {cat.detection_percentage.toFixed(2)}%
+                          </td>
+                          <td className="px-3 py-2 text-right text-[#B91C1C]">
+                            {cat.undetected_error_percentage.toFixed(2)}%
+                          </td>
+                          <td className="px-3 py-2 text-right text-[#525860]">
+                            [{cat.confidence_interval.ci_low_pct.toFixed(1)}%,{" "}
+                            {cat.confidence_interval.ci_high_pct.toFixed(1)}%]
+                          </td>
+                          <td className="px-3 py-2 text-right">
+                            <Badge
+                              variant={
+                                cat.confidence_interval.sample_adequacy === "adequate"
+                                  ? "success"
+                                  : cat.confidence_interval.sample_adequacy === "small"
+                                  ? "warning"
+                                  : "outline"
+                              }
+                            >
+                              {cat.confidence_interval.sample_adequacy}
+                            </Badge>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Synthetic Representative Examples */}
+                {metricsRes.per_category_analysis.some(
+                  (c) => c.representative_undetected_examples.length > 0
+                ) && (
+                  <div className="space-y-2">
+                    <h3 className="text-xs font-semibold text-[#14171A]">
+                      Representative Synthetic Missed Examples
+                    </h3>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {metricsRes.per_category_analysis
+                        .flatMap((c) => c.representative_undetected_examples.slice(0, 1))
+                        .slice(0, 4)
+                        .map((ex, idx) => (
+                          <div
+                            key={idx}
+                            className="rounded-md border border-[#FECACA] bg-[#FEF2F2]/60 p-2.5 text-xs"
+                          >
+                            <div className="font-semibold text-[#B91C1C]">
+                              {formatErrorTypeLabel(ex.error_category, labelMap)}
+                            </div>
+                            <div className="mt-1 font-mono text-[11px] text-[#3D4249]">
+                              {ex.synthetic_original} → {ex.synthetic_mutated}
+                            </div>
+                          </div>
+                        ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex items-start gap-2 rounded-md border border-[#DCDAD1] bg-[#F6F5F1] p-3 text-[11px] text-[#525860]">
+                  <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#1D4ED8]" />
+                  <span>{metricsRes.disclaimer}</span>
+                </div>
+              </div>
+            </section>
+          ) : labMode === "bulk" && bulkRes ? (
+            <section className="rounded-lg border border-[#DCDAD1] bg-white">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#ECEAE3] px-5 py-4">
+                <div>
+                  <h2 className="text-[15px] font-semibold text-[#14171A]">
+                    Bulk Benchmark — {bulkRes.algorithm.toUpperCase()} (len {bulkRes.number_length})
+                  </h2>
+                  <p className="mt-0.5 font-mono text-[11px] text-[#525860]">
+                    ID: {bulkRes.experiment_id.slice(0, 8)}… · Seed: {bulkRes.seed} · Digest:{" "}
+                    {bulkRes.sample_digest}
+                  </p>
+                </div>
+                <div className="flex gap-2">
+                  <a
+                    href={api.getReportUrl(bulkRes.experiment_id, "json")}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-[#DCDAD1] bg-[#F6F5F1] px-3 py-1.5 text-xs font-medium text-[#14171A] hover:bg-[#EEEDE7]"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    JSON Report
+                  </a>
+                  <a
+                    href={api.getReportUrl(bulkRes.experiment_id, "csv")}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-[#DCDAD1] bg-[#F6F5F1] px-3 py-1.5 text-xs font-medium text-[#14171A] hover:bg-[#EEEDE7]"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    CSV Report
+                  </a>
+                </div>
+              </div>
+
+              <div className="space-y-5 p-5">
+                <div className="grid grid-cols-2 divide-y divide-[#DCDAD1] rounded-lg border border-[#DCDAD1] bg-[#F6F5F1] sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+                  <div className="p-3.5">
+                    <div className="text-[11px] text-[#525860]">Overall Detection</div>
+                    <div className="mt-1 font-mono text-xl font-bold tabular-nums text-[#14171A]">
+                      {formatPct(bulkRes.overall.detection_rate ?? 0)}
+                    </div>
+                    <div className="mt-0.5 font-mono text-[10px] text-[#525860]">
+                      CI [{formatPct(bulkRes.overall.ci_95_low ?? 0, 1)},{" "}
+                      {formatPct(bulkRes.overall.ci_95_high ?? 0, 1)}]
+                    </div>
+                  </div>
+                  <div className="p-3.5">
+                    <div className="text-[11px] text-[#525860]">Check-Digit Caught</div>
+                    <div className="mt-1 font-mono text-xl font-bold tabular-nums text-[#0F766E]">
+                      {formatPct(bulkRes.overall.check_digit_detection_rate ?? 0)}
+                    </div>
+                    <div className="mt-0.5 font-mono text-[10px] text-[#525860]">
+                      {(bulkRes.overall.detected_by_check_digit ?? 0).toLocaleString()} trials
+                    </div>
+                  </div>
+                  <div className="p-3.5">
+                    <div className="text-[11px] text-[#525860]">Length-Check Caught</div>
+                    <div className="mt-1 font-mono text-xl font-bold tabular-nums text-[#B45309]">
+                      {formatPct(bulkRes.overall.length_check_detection_rate ?? 0)}
+                    </div>
+                    <div className="mt-0.5 font-mono text-[10px] text-[#525860]">
+                      {(bulkRes.overall.detected_by_length_check ?? 0).toLocaleString()} trials
+                    </div>
+                  </div>
+                  <div className="p-3.5">
+                    <div className="text-[11px] text-[#525860]">Undetected</div>
+                    <div className="mt-1 font-mono text-xl font-bold tabular-nums text-[#B91C1C]">
+                      {(bulkRes.overall.undetected ?? 0).toLocaleString()}
+                    </div>
+                    <div className="mt-0.5 font-mono text-[10px] text-[#525860]">
+                      of {(bulkRes.overall.effective_trials ?? 0).toLocaleString()} effective
+                    </div>
+                  </div>
+                </div>
+
+                {bulkChart && (
+                  <div className="h-64 w-full rounded-lg border border-[#DCDAD1] bg-white p-3">
+                    <Bar
+                      data={bulkChart}
+                      options={{
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                          x: { stacked: true },
+                          y: {
+                            stacked: true,
+                            min: 0,
+                            max: 100,
+                            ticks: { callback: (v) => `${v}%` },
+                          },
+                        },
+                      }}
+                    />
+                  </div>
+                )}
+
+                <div className="overflow-x-auto rounded-lg border border-[#DCDAD1]">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-[#DCDAD1] bg-[#F6F5F1] text-[11px] font-semibold text-[#525860]">
+                      <tr>
+                        <th className="px-3 py-2">Error Type</th>
+                        <th className="px-3 py-2 text-right">Effective</th>
+                        <th className="px-3 py-2 text-right">Check-Digit %</th>
+                        <th className="px-3 py-2 text-right">Length-Check %</th>
+                        <th className="px-3 py-2 text-right">Total Rate</th>
+                        <th className="px-3 py-2 text-right">95% Wilson CI</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#ECEAE3] font-mono tabular-nums">
+                      {bulkRes.per_error_type.map((row) => (
+                        <tr key={row.error_type} className="hover:bg-[#F6F5F1]/60">
+                          <td className="px-3 py-2 font-sans font-medium text-[#14171A]">
+                            {formatErrorTypeLabel(row.error_type, labelMap)}
+                          </td>
+                          <td className="px-3 py-2 text-right text-[#3D4249]">
+                            {row.effective_trials.toLocaleString()}
+                          </td>
+                          <td className="px-3 py-2 text-right text-[#0F766E]">
+                            {formatPct(row.check_digit_detection_rate)}
+                          </td>
+                          <td className="px-3 py-2 text-right text-[#B45309]">
+                            {formatPct(row.length_check_detection_rate)}
+                          </td>
+                          <td className="px-3 py-2 text-right font-semibold text-[#14171A]">
+                            {formatPct(row.detection_rate)}
+                          </td>
+                          <td className="px-3 py-2 text-right text-[#525860]">
+                            [{formatPct(row.ci_95_low, 1)}, {formatPct(row.ci_95_high, 1)}]
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </section>
+          ) : (
+            <section className="flex h-full min-h-[420px] flex-col items-center justify-center rounded-lg border border-dashed border-[#C8C5BA] bg-white p-10 text-center">
+              {labMode === "metrics" ? (
+                <Gauge className="mb-3 h-8 w-8 text-[#757B84]" />
+              ) : (
+                <BarChart3 className="mb-3 h-8 w-8 text-[#757B84]" />
+              )}
+              <h3 className="text-sm font-semibold text-[#14171A]">
+                {labMode === "metrics"
+                  ? "Run a Confidence & Metrics Analysis"
+                  : "Run a Reproducible Bulk Benchmark"}
+              </h3>
+              <p className="mt-1.5 max-w-md text-xs leading-relaxed text-[#525860]">
+                {labMode === "metrics"
+                  ? "Evaluates all 6 error categories with FAR, FRR, validation throughput, synthetic missed examples, and 95% Wilson confidence intervals."
+                  : "Generates deterministic seeded identifiers, isolates length-check catches from check-digit arithmetic, and exports JSON/CSV reports."}
+              </p>
+            </section>
+          )}
         </div>
-      )}
+      </div>
 
-      {/* Bulk Benchmark Results */}
-      {labMode === "bulk" && bulkRes && (
-        <div className="rounded-xl border border-neutral-200 bg-white p-5 space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* Historical Cross-Experiment Summary */}
+      {summary && (
+        <section className="rounded-lg border border-[#DCDAD1] bg-white">
+          <div className="flex items-center justify-between border-b border-[#ECEAE3] px-5 py-3.5">
             <div>
-              <div className="text-sm font-semibold text-neutral-900">
-                {bulkRes.algorithm.toUpperCase()} · {formatPct(bulkRes.overall.detection_rate ?? 0)}{" "}
-                overall caught
-              </div>
-              <div className="font-mono text-[11px] text-neutral-400">
-                seed {bulkRes.seed} · digest {bulkRes.sample_digest}
-              </div>
+              <h3 className="text-sm font-semibold text-[#14171A]">
+                Historical Metrics Summary ({summary.total_experiments} persisted runs)
+              </h3>
             </div>
-            <div className="flex gap-2">
-              <a
-                href={api.getReportUrl(bulkRes.experiment_id, "json")}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 rounded-lg border border-neutral-200 px-3 py-1 text-xs font-medium text-neutral-700 hover:bg-neutral-50"
-              >
-                <Download className="h-3 w-3" />
-                JSON
-              </a>
-              <a
-                href={api.getReportUrl(bulkRes.experiment_id, "csv")}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 rounded-lg border border-neutral-200 px-3 py-1 text-xs font-medium text-neutral-700 hover:bg-neutral-50"
-              >
-                <Download className="h-3 w-3" />
-                CSV
-              </a>
-            </div>
+            <Button variant="outline" size="sm" onClick={loadSummary}>
+              <RefreshCw className="h-3.5 w-3.5" />
+              Refresh
+            </Button>
           </div>
-
-          {bulkChart && (
-            <div className="h-56 w-full">
-              <Bar
-                data={bulkChart}
-                options={{
-                  responsive: true,
-                  maintainAspectRatio: false,
-                  scales: {
-                    x: { stacked: true },
-                    y: { stacked: true, min: 0, max: 100, ticks: { callback: (v) => `${v}%` } },
-                  },
-                }}
-              />
-            </div>
-          )}
-
-          <div className="overflow-x-auto rounded-lg border border-neutral-200">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-neutral-200 bg-neutral-50 text-[11px] font-medium text-neutral-500">
-                <tr>
-                  <th className="px-3 py-2">Error Type</th>
-                  <th className="px-3 py-2 text-right">Check-Digit</th>
-                  <th className="px-3 py-2 text-right">Length-Check</th>
-                  <th className="px-3 py-2 text-right">Total</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-neutral-100 font-mono tabular-nums">
-                {bulkRes.per_error_type.map((row) => (
-                  <tr key={row.error_type}>
-                    <td className="px-3 py-2 font-sans text-neutral-800">
-                      {formatErrorTypeLabel(row.error_type, labelMap)}
-                    </td>
-                    <td className="px-3 py-2 text-right text-emerald-700">
-                      {formatPct(row.check_digit_detection_rate)}
-                    </td>
-                    <td className="px-3 py-2 text-right text-amber-700">
-                      {formatPct(row.length_check_detection_rate)}
-                    </td>
-                    <td className="px-3 py-2 text-right font-semibold text-neutral-900">
-                      {formatPct(row.detection_rate)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {/* Saved Runs History (Progressive Disclosure) */}
-      {(summary || experiments.length > 0) && (
-        <details className="group rounded-xl border border-neutral-200 bg-white px-5 py-3.5">
-          <summary className="flex cursor-pointer list-none items-center justify-between text-xs font-medium text-neutral-600 hover:text-neutral-900">
-            <span>Saved history ({summary?.total_experiments ?? experiments.length} runs)</span>
-            <ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180" />
-          </summary>
-
-          <div className="mt-4 space-y-4 border-t border-neutral-100 pt-4">
-            {summary && summary.by_algorithm.length > 0 && (
-              <div className="flex flex-wrap gap-3">
-                {summary.by_algorithm.map((b) => (
-                  <div
-                    key={b.algorithm}
-                    className="rounded-lg bg-neutral-50 px-3 py-2 text-xs"
-                  >
-                    <span className="font-mono font-semibold uppercase text-neutral-900">
-                      {b.algorithm}
-                    </span>{" "}
-                    <span className="text-neutral-500">
-                      · {b.detection_rate_pct.toFixed(1)}% ({b.experiments_count} runs)
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {experiments.length > 0 && (
-              <div className="divide-y divide-neutral-100 rounded-lg border border-neutral-200">
-                {experiments.map((exp) => (
-                  <div
-                    key={exp.id}
-                    className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs"
-                  >
-                    <div className="flex items-center gap-2">
-                      <Badge variant="outline" className="font-mono uppercase">
-                        {exp.algorithm}
-                      </Badge>
-                      <span className="font-mono text-neutral-500">
-                        {exp.experiment_type} · len {exp.number_length} ·{" "}
-                        {formatPct(exp.summary?.detection_rate ?? 0)}
-                      </span>
-                    </div>
-                    <div className="flex gap-2">
-                      <a
-                        href={api.getReportUrl(exp.id, "json")}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-neutral-600 hover:text-neutral-900 hover:underline"
-                      >
-                        JSON
-                      </a>
-                      <a
-                        href={api.getReportUrl(exp.id, "csv")}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-neutral-600 hover:text-neutral-900 hover:underline"
-                      >
-                        CSV
-                      </a>
-                    </div>
-                  </div>
-                ))}
+          <div className="p-5">
+            {summary.by_algorithm.length === 0 ? (
+              <p className="text-xs text-[#525860]">
+                No persisted experiments yet. Run an analysis with persistence enabled above.
+              </p>
+            ) : (
+              <div className="overflow-x-auto rounded-lg border border-[#DCDAD1]">
+                <table className="w-full text-left text-xs">
+                  <thead className="border-b border-[#DCDAD1] bg-[#F6F5F1] text-[11px] font-semibold text-[#525860]">
+                    <tr>
+                      <th className="px-3 py-2">Algorithm</th>
+                      <th className="px-3 py-2 text-right">Runs</th>
+                      <th className="px-3 py-2 text-right">Errors Introduced</th>
+                      <th className="px-3 py-2 text-right">Detection %</th>
+                      <th className="px-3 py-2 text-right">FAR %</th>
+                      <th className="px-3 py-2 text-right">95% Wilson CI</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#ECEAE3] font-mono tabular-nums">
+                    {summary.by_algorithm.map((row) => (
+                      <tr key={row.algorithm} className="hover:bg-[#F6F5F1]/60">
+                        <td className="px-3 py-2 font-semibold uppercase text-[#14171A]">
+                          {row.algorithm}
+                        </td>
+                        <td className="px-3 py-2 text-right text-[#3D4249]">
+                          {row.experiments_count}
+                        </td>
+                        <td className="px-3 py-2 text-right text-[#3D4249]">
+                          {row.total_errors_introduced.toLocaleString()}
+                        </td>
+                        <td className="px-3 py-2 text-right font-semibold text-[#0F766E]">
+                          {row.detection_rate_pct.toFixed(2)}%
+                        </td>
+                        <td className="px-3 py-2 text-right text-[#B45309]">
+                          {row.false_acceptance_rate_pct.toFixed(2)}%
+                        </td>
+                        <td className="px-3 py-2 text-right text-[#525860]">
+                          [{row.confidence_interval.ci_low_pct.toFixed(1)}%,{" "}
+                          {row.confidence_interval.ci_high_pct.toFixed(1)}%]
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             )}
           </div>
-        </details>
+        </section>
       )}
     </div>
   );

@@ -3,19 +3,19 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-45",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2 focus-visible:ring-offset-[#F6F5F1] disabled:pointer-events-none disabled:opacity-45",
   {
     variants: {
       variant: {
-        default: "bg-neutral-900 text-white hover:bg-neutral-800",
-        secondary: "border border-neutral-200 bg-neutral-100 text-neutral-900 hover:bg-neutral-200",
-        outline: "border border-neutral-200 bg-white text-neutral-800 hover:bg-neutral-50",
-        destructive: "bg-rose-600 text-white hover:bg-rose-700",
+        default: "bg-[#1D4ED8] text-white hover:bg-[#1E40AF]",
+        secondary: "border border-[#DCDAD1] bg-[#EEEDE7] text-[#14171A] hover:bg-[#E4E2DA]",
+        outline: "border border-[#DCDAD1] bg-white text-[#14171A] hover:bg-[#F6F5F1]",
+        destructive: "bg-[#B91C1C] text-white hover:bg-[#991B1B]",
       },
       size: {
         default: "h-9 px-4 py-2 text-[13px]",
-        sm: "h-8 rounded-lg px-3 text-xs",
-        lg: "h-10 rounded-lg px-5 text-sm",
+        sm: "h-8 rounded-md px-3 text-xs",
+        lg: "h-10 rounded-md px-5 text-sm",
       },
     },
     defaultVariants: {
