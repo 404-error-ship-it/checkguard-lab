@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { VerifyProcessView } from "@/components/VerifyProcessView";
 import { ErrorLabView } from "@/components/ErrorLabView";
 import { BenchmarkAdvisorView } from "@/components/BenchmarkAdvisorView";
-import GradientASCII from "@/components/GradientASCII";
+import FluxLines from "@/components/FluxLines";
 import { cn } from "@/lib/utils";
 
 type WorkspaceTab = "verify" | "error_lab" | "benchmark";
@@ -90,20 +90,20 @@ export function App() {
 
   return (
     <div className="relative min-h-screen overflow-x-hidden bg-[#0B0E14] text-[#F1F5F9]">
-      {/* Subtle Interactive ASCII Horizon Canvas */}
+      {/* Interactive FluxLines Backdrop */}
       <div className="pointer-events-none fixed inset-0 z-0" aria-hidden="true">
-        <GradientASCII
-          colors={["#172554", "#1E3A8A", "#0F766E", "#38BDF8"]}
-          shape="horizon"
-          characters=" .:+xX0#"
-          cellSize={20}
-          density={0.52}
-          glyphOpacity={0.22}
-          gradientOpacity={0.2}
-          glow={0}
-          grain={0.03}
-          speed={0.45}
-          lightMode={false}
+        <FluxLines
+          colors={["#1e3a8a", "#3b82f6", "#0f766e"]}
+          speed={0.35}
+          scale={1.8}
+          glow={1.1}
+          rimWidth={0.2}
+          lineWidth={1}
+          opacity={0.38}
+          flowDirection="down"
+          mouseInteraction
+          clickSwirl
+          transparent
         />
       </div>
 
